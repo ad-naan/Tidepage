@@ -4,9 +4,8 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/shared/i18n/navigation";
 import { localeRegistry, type Locale } from "@/shared/i18n/config";
-import { Input } from "@/shared/ui/field/Input";
 import { Button } from "@/shared/ui/button/Button";
-import { FilterTabs } from "@/shared/ui/filter-tabs/FilterTabs";
+import { EditorialList } from "./EditorialList";
 import { useNotice } from "@/shared/ui/feedback/NoticeProvider";
 import { apiSend } from "@/shared/http/client";
 import type { ArticleDraft } from "@/modules/content/domain/editor-document";
@@ -15,10 +14,13 @@ import { PublicListOrderButton } from "./PublicListOrderButton";
 import styles from "./admin.module.css";
 
 type Publication = { id: string; slug: string; locale: Locale; title: string };
+type DraftListing = Pick<ArticleDraft, "id" | "revision" | "deletedAt"> & {
+  translations: Partial<Record<Locale, { title: string }>>;
+};
 type Row = {
   id: string;
   title: string;
-  draft?: ArticleDraft;
+  draft?: DraftListing;
   versions: Publication[];
 };
 
@@ -27,7 +29,7 @@ export function ArticleManagerView({
   published,
   canReorder,
 }: {
-  initialItems: ArticleDraft[];
+  initialItems: DraftListing[];
   published: Publication[];
   canReorder: boolean;
 }) {
@@ -36,8 +38,6 @@ export function ArticleManagerView({
   const router = useRouter();
   const { notify } = useNotice();
   const [items, setItems] = useState(initialItems);
-  const [query, setQuery] = useState("");
-  const [view, setView] = useState("active");
   const [deleting, setDeleting] = useState<Row | null>(null);
   const [busy, setBusy] = useState(false);
   const rows = new Map<string, Row>();
@@ -62,21 +62,6 @@ export function ArticleManagerView({
     row.draft = item;
     rows.set(row.id, row);
   }
-  const all = [...rows.values()];
-  const activeCount = all.filter(({ draft }) => !draft?.deletedAt).length;
-  const term = query.trim().toLowerCase();
-  const visible = all.filter(
-    (row) =>
-      !!row.draft?.deletedAt === (view === "trash") &&
-      [
-        row.title,
-        ...row.versions.map(({ title }) => title),
-        ...Object.values(row.draft?.translations ?? {}).map(
-          ({ title }) => title,
-        ),
-      ].some((title) => title.toLowerCase().includes(term)),
-  );
-
   async function changeStatus(row: Row, remove: boolean) {
     if (busy) return;
     setBusy(true);
@@ -119,31 +104,26 @@ export function ArticleManagerView({
           <Link href="/admin/articles/new">{t("articles.new")} ↗</Link>
         </div>
       </header>
-      <Input
-        aria-label={t("articles.search")}
-        placeholder={t("articles.search")}
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      />
-      <FilterTabs
-        label={t("crud.filter")}
-        value={view}
-        onChange={setView}
-        options={[
-          {
-            value: "active",
-            label: t("editorialList.all"),
-            count: activeCount,
-          },
-          {
-            value: "trash",
-            label: t("crud.trash"),
-            count: all.length - activeCount,
-          },
-        ]}
-      />
-      <ul className={styles.list}>
-        {visible.map((row) => (
+      <EditorialList
+        items={[...rows.values()]}
+        statusOf={(row) =>
+          row.draft?.deletedAt
+            ? "trash"
+            : row.versions.length
+              ? "published"
+              : "draft"
+        }
+        searchText={(row) =>
+          [
+            row.title,
+            ...row.versions.map(({ title }) => title),
+            ...Object.values(row.draft?.translations ?? {}).map(
+              ({ title }) => title,
+            ),
+          ].join("\n")
+        }
+      >
+        {(row) => (
           <li key={row.id}>
             <div>
               <h2>{row.title}</h2>
@@ -191,11 +171,8 @@ export function ArticleManagerView({
               )}
             </div>
           </li>
-        ))}
-      </ul>
-      {!visible.length && (
-        <p className={styles.empty}>{t("editorialList.empty")}</p>
-      )}
+        )}
+      </EditorialList>
       {deleting && (
         <EditorialDeleteDialog
           name={deleting.title}

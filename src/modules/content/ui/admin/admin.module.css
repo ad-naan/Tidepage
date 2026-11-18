@@ -56,6 +56,13 @@
   padding: 0;
   margin: 20px 0;
 }
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  font: 400 var(--text-sm)/1.6 var(--font-ui);
+}
 .list li {
   display: flex;
   align-items: center;

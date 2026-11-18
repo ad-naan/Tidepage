@@ -12,7 +12,7 @@ import { Field } from "@/shared/ui/field/Field";
 import { Input } from "@/shared/ui/field/Input";
 import { Textarea } from "@/shared/ui/field/Textarea";
 import { Select } from "@/shared/ui/select/Select";
-import { FilterTabs } from "@/shared/ui/filter-tabs/FilterTabs";
+import { EditorialList } from "@/modules/content/ui/admin/EditorialList";
 import { Button } from "@/shared/ui/button/Button";
 import { ActionBar } from "@/shared/ui/action-bar/ActionBar";
 import { ConfirmDialog } from "@/shared/ui/dialog/ConfirmDialog";
@@ -38,7 +38,6 @@ export function FriendsManagerView({
   const [items, setItems] = useState(initialItems);
   const [published, setPublished] = useState(initialPublished);
   const [value, setValue] = useState<Item | null>(null);
-  const [view, setView] = useState("active");
   const [deleting, setDeleting] = useState<Item | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -47,9 +46,7 @@ export function FriendsManagerView({
   const visible =
     !!value &&
     published.some((entry) => entry.id === value.id && entry.locale === locale);
-  const shownItems = items.filter(
-    (item) => !!item.deletedAt === (view === "trash"),
-  );
+  const publishedIds = new Set(published.map((entry) => entry.id));
   const name = (item: Item) =>
     item.translations[uiLocale]?.name ||
     locales.map((code) => item.translations[code]?.name).find(Boolean) ||
@@ -259,79 +256,80 @@ export function FriendsManagerView({
             />
           </div>
         </form>
-      ) : (
-        <>
-          <FilterTabs
-            value={view}
-            onChange={setView}
-            label={t("crud.filter")}
-            options={[
-              { value: "active", label: t("crud.active") },
-              { value: "trash", label: t("crud.trash") },
-            ]}
-          />
-          <ul className={styles.list}>
-            {shownItems.map((item) => (
-              <li key={item.id}>
-                <div>
-                  <h2>{name(item)}</h2>
-                  <p>{item.url}</p>
-                  <p>
-                    {published.some((entry) => entry.id === item.id)
-                      ? t("collection.publishedLanguages", {
-                          languages: locales
-                            .filter((code) =>
-                              published.some(
-                                (entry) =>
-                                  entry.id === item.id && entry.locale === code,
-                              ),
-                            )
-                            .map((code) => localeRegistry[code].name)
-                            .join(" / "),
-                        })
-                      : t("collection.draft")}
-                  </p>
-                </div>
-                <div className={styles.actions}>
-                  {item.deletedAt ? (
-                    <Button
-                      variant="quiet"
-                      busy={busy}
-                      onClick={() => persist({ ...item, deletedAt: undefined })}
-                    >
-                      {t("crud.restore")}
-                    </Button>
-                  ) : (
-                    <>
-                      <Button
-                        variant="quiet"
-                        onClick={() => {
-                          setLocale(
-                            item.translations[uiLocale]?.name
-                              ? uiLocale
-                              : (locales.find(
-                                  (code) => item.translations[code]?.name,
-                                ) ?? uiLocale),
-                          );
-                          setValue(item);
-                        }}
-                      >
-                        {t("edit")}
-                      </Button>
-                      <Button variant="quiet" onClick={() => setDeleting(item)}>
-                        {t("crud.delete")}
-                      </Button>
-                    </>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-          {!shownItems.length && (
-            <p className={styles.empty}>{t("collection.empty")}</p>
-          )}
-        </>
-      )}
+      ) : null}
+      <EditorialList
+        hidden={!!value}
+        items={items}
+        statusOf={(item) =>
+          item.deletedAt
+            ? "trash"
+            : publishedIds.has(item.id)
+              ? "published"
+              : "draft"
+        }
+        searchText={(item) =>
+          [
+            item.url,
+            ...Object.values(item.translations).map((copy) => copy.name),
+          ].join("\n")
+        }
+      >
+        {(item) => (
+          <li key={item.id}>
+            <div>
+              <h2>{name(item)}</h2>
+              <p>{item.url}</p>
+              <p>
+                {published.some((entry) => entry.id === item.id)
+                  ? t("collection.publishedLanguages", {
+                      languages: locales
+                        .filter((code) =>
+                          published.some(
+                            (entry) =>
+                              entry.id === item.id && entry.locale === code,
+                          ),
+                        )
+                        .map((code) => localeRegistry[code].name)
+                        .join(" / "),
+                    })
+                  : t("collection.draft")}
+              </p>
+            </div>
+            <div className={styles.actions}>
+              {item.deletedAt ? (
+                <Button
+                  variant="quiet"
+                  busy={busy}
+                  onClick={() => persist({ ...item, deletedAt: undefined })}
+                >
+                  {t("crud.restore")}
+                </Button>
+              ) : (
+                <>
+                  <Button
+                    variant="quiet"
+                    onClick={() => {
+                      setLocale(
+                        item.translations[uiLocale]?.name
+                          ? uiLocale
+                          : (locales.find(
+                              (code) => item.translations[code]?.name,
+                            ) ?? uiLocale),
+                      );
+                      setValue(item);
+                    }}
+                  >
+                    {t("edit")}
+                  </Button>
+                  <Button variant="quiet" onClick={() => setDeleting(item)}>
+                    {t("crud.delete")}
+                  </Button>
+                </>
+              )}
+            </div>
+          </li>
+        )}
+      </EditorialList>
       {deleting && (
         <ConfirmDialog
           title={t("crud.deleteTitle")}

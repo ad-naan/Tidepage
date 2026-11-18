@@ -98,6 +98,16 @@ test("existing public entries open for editing and republish with their original
       await assert.rejects(publishNote(other.id, request, db), { status: 409 });
       await publishNote(owner.id, request, db, true);
       await assert.rejects(publishNote(other.id, request, db), { status: 409 });
+      assert.deepEqual(
+        (await listPublishedCollection("notes", db, owner.id)).map(
+          (entry) => entry.id,
+        ),
+        [id],
+      );
+      assert.deepEqual(
+        await listPublishedCollection("notes", db, other.id),
+        [],
+      );
     } else {
       await assert.rejects(
         publishEditorialCollection(

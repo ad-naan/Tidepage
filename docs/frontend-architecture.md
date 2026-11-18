@@ -94,7 +94,7 @@ import { FilterTabs } from "@/shared/ui/filter-tabs/FilterTabs";
 
 评论属于 `modules/engagement`，由 `ui/Discussion` 提供公共入口。文章、手记、项目和自述分别传入 `{ type: "article" | "note" | "project" | "page", id }`；组件从当前语言环境读取 locale。更换评论对象会重置列表、回复对象和草稿，取消旧的读取请求。
 
-`server` 提供评论存储与对象可见性校验，`/api/v1/comments` 统一提供读取、游标分页和登录后发表。讨论串由内容类型、ID、locale 共同确定；回复外键也包含这三个字段。公开响应只返回显示名称，不暴露账号 ID。新增可评论页面时，同时在服务端对象校验中登记页面 ID。
+`server` 提供评论存储与对象可见性校验，`/api/v1/comments` 提供读取、游标分页、发表和回复。访客填写昵称，登录用户使用会话身份。两者分别按客户端和账号限流。讨论串由内容类型、ID、locale 共同确定，回复外键也包含这三个字段。公开响应包含显示名称和访客标识。新增可评论页面时，同时在服务端对象校验中登记页面 ID。
 
 点赞和收藏由同一模块的 `EngagementProvider`、`EngagementActions` 与 `/api/v1/interactions` 提供。按内容类型、ID、locale、账号、互动类型建立唯一记录；写入使用明确的 active 状态，重复请求不会重复计数。公开读取点赞总数，仅返回当前账号的点赞和收藏状态，收藏关系不公开。列表批量读取状态；卡片和阅读窗口共享同一 Provider。登录、同源校验、对象可见性和限流在服务端执行，浏览器不持久化互动记录。
 
@@ -102,13 +102,13 @@ import { FilterTabs } from "@/shared/ui/filter-tabs/FilterTabs";
 
 `Dialog` 的 `split` 布局负责宽幅容器；桌面正文独立滚动，窄屏在同一滚动区域上图下文。
 
-交互文案位于语言目录的 `comments`、`engagement`、`notes.reader`、`admin.noteImages`。互动复用 IdentityProvider；访客发言、点赞和收藏需要配置现有 GitHub/Gitee OAuth 登录。
+交互文案位于语言目录的 `comments`、`engagement`、`notes.reader`、`admin.noteImages`。点赞和收藏通过 IdentityProvider 使用 GitHub/Gitee 登录。
 
 ## 内容标签
 
 文章保留单一固定分类和多个标签，手记保留一个主题标签。`content/domain/tags` 统一显示文本、大小写无关的标签标识、中英文逗号解析和链接生成；发布时做 NFKC、空白与前置井号清理并按标识去重。SQL 查询应用同样的规范，因此旧记录无需迁移即可精确筛选。
 
-文章和手记工具栏复用 `content/ui/tags/TagFilter`，用共享 AnchoredPanel 与 useDisclosure 提供紧凑的可搜索入口、当前选择和清除，支持 Escape、外部点击和焦点恢复。标签查询仅统计当前语言已到发布时间的公开内容，按引用内容数排序，每次最多返回 20 项；输入搜索词后在服务端查找，页面不加载完整标签库。分类、标签与关键词可组合，改变筛选重置页码。后台 TagEditor 复用公开标签建议，文章列表最多显示三个标签及剩余数量，详情保留完整标签。
+文章和手记工具栏复用 `content/ui/tags/TagFilter`。列表页直接展示当前语言、当前栏目所有已公开的标签和使用次数，按次数排序，窄屏自动换行。超过 12 个标签时可在页内搜索。「全部标签」清除标签筛选，保留分类和正文关键词。改变筛选重置页码。后台 TagEditor 通过限量查询获取公开标签建议。文章列表每篇最多显示三个标签及剩余数量，详情保留完整标签。
 
 ## 共用正文
 

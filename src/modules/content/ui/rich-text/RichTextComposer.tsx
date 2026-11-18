@@ -18,6 +18,7 @@ import {
 import { useMessages, useTranslations } from "next-intl";
 import { StickerNode } from "./StickerNode";
 import { StickerPicker } from "./StickerPicker";
+import { CodeBlockEditing } from "./CodeBlockEditing";
 import { IconButton, Button } from "@/shared/ui/button/Button";
 import { Dialog } from "@/shared/ui/dialog/Dialog";
 import { Field } from "@/shared/ui/field/Field";
@@ -69,6 +70,7 @@ export function RichTextComposer({
         },
       }),
       Placeholder.configure({ placeholder }),
+      CodeBlockEditing,
       FontSizeMark,
       HighlightMark,
       SuperscriptMark,
@@ -90,7 +92,7 @@ export function RichTextComposer({
     return () => onReady(null);
   }, [editor]);
   useEffect(() => {
-    editor?.setEditable(!disabled);
+    editor?.setEditable(!disabled, false);
   }, [editor, disabled]);
   const state = useEditorState({
     editor,
@@ -179,12 +181,15 @@ export function RichTextComposer({
           <List size={14} />
         </IconButton>
         <IconButton
-          aria-label={t("blocks.code")}
-          title={t("blocks.code")}
-          aria-pressed={state?.codeBlock}
+          aria-label={
+            state?.codeBlock ? t("shortcutLabels.exitCode") : t("blocks.code")
+          }
+          title={
+            state?.codeBlock ? t("shortcutLabels.exitCode") : t("blocks.code")
+          }
           disabled={disabled}
           onPointerDown={(e) => e.preventDefault()}
-          onClick={() => editor.chain().focus().toggleCodeBlock().run()}
+          onClick={() => editor.chain().focus().insertCodeBlock().run()}
         >
           <Code2 size={14} />
         </IconButton>

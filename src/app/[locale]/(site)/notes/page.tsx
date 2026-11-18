@@ -7,6 +7,7 @@ import { collectionItemId } from "@/modules/content/domain/managed-collections";
 import { getReadingImageDimensions } from "@/modules/content/server/reading-image-dimensions";
 import { getPageMetadata } from "@/server/seo/metadata";
 import { getPublicSiteAvatar } from "@/modules/site-settings/server";
+import { getImageDimensions } from "@/modules/media/server";
 export const generateMetadata = () => getPageMetadata("/notes");
 export default async function Page({
   searchParams,
@@ -20,20 +21,26 @@ export default async function Page({
   const [notes, selected, tags, authorAvatar] = await Promise.all([
     listNotes(locale, undefined, tag),
     id ? getNote(id, locale) : null,
-    getContentTags({ locale, kind: "notes", q: "", limit: 8 }),
+    getContentTags({ locale, kind: "notes", q: "" }),
     getPublicSiteAvatar(locale),
   ]);
-  const initialNote = selected
-    ? {
-        ...selected,
-        imageDimensions: await getReadingImageDimensions([selected.body]),
-      }
-    : null;
+  const [coverSizes, readingSizes] = await Promise.all([
+    getImageDimensions(
+      notes.flatMap(({ cover }) => (cover ? [cover.assetId] : [])),
+    ),
+    selected ? getReadingImageDimensions([selected.body]) : undefined,
+  ]);
   return (
     <NotesView
       key={`${id ?? ""}:${tag ?? ""}`}
-      notes={notes}
-      initialNote={initialNote}
+      notes={notes.map((note) => ({
+        ...note,
+        cover: note.cover && {
+          ...note.cover,
+          dimensions: coverSizes[note.cover.assetId],
+        },
+      }))}
+      initialNote={selected && { ...selected, imageDimensions: readingSizes }}
       tags={tags}
       authorAvatar={authorAvatar}
     />

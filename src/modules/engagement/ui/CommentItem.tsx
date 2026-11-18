@@ -29,8 +29,9 @@ export function CommentItem({
       <div className={styles.commentContent}>
         <div className={styles.meta}>
           <strong>
-            <AuthorNameText text={item.author} />
+            {item.isGuest ? item.author : <AuthorNameText text={item.author} />}
           </strong>
+          {item.isGuest && <small>{t("guest")}</small>}
           <DateTime value={item.createdAt} mode="activity" />
         </div>
         {item.replyTo && (

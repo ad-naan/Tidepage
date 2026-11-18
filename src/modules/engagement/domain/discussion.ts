@@ -19,6 +19,13 @@ export const newCommentSchema = z
     locale: localeSchema,
     body: z.string().trim().min(1).max(2000).optional(),
     document: commentDocumentSchema.optional(),
+    guestName: z
+      .string()
+      .trim()
+      .min(1)
+      .max(40)
+      .regex(/^[^\r\n\t]+$/)
+      .optional(),
     parentId: z.uuid().optional(),
   })
   .strict()
@@ -32,6 +39,7 @@ export type Comment = {
   body: string;
   document?: EditorNode | null;
   author: string;
+  isGuest?: boolean;
   avatarUrl?: string | null;
   createdAt: string;
   parentId: string | null;

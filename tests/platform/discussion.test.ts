@@ -11,7 +11,6 @@ import {
   requireDiscussionTarget,
 } from "../../src/modules/engagement/server";
 import { createDiscussionRoutes } from "../../src/modules/engagement/server/http";
-import { unauthorizedError } from "../../src/server/http/errors";
 import { getEnv } from "../../src/server/config/env";
 import type { Database } from "../../src/server/db/client";
 
@@ -136,7 +135,7 @@ test("comments isolate content and locale, enforce reply ownership, and paginate
   }
 });
 
-test("comment routes require login, same origin and a published target; reject spoofed authors", async () => {
+test("guests and accounts can discuss published targets with server-controlled attribution", async () => {
   process.env.DATABASE_URL = "postgresql://test:test@localhost:5432/test";
   process.env.SITE_URL = "http://localhost:3000";
   process.env.INDEXING_ENABLED = "false";
@@ -161,7 +160,7 @@ test("comment routes require login, same origin and a published target; reject s
       store: () => discussionStore(fixture.db as unknown as Database),
       requireTarget,
       authorize: async () => {
-        if (!signedIn) throw unauthorizedError();
+        if (!signedIn) return null;
         return { id: user.id, displayName: user.displayName, role: "reader" };
       },
     });
@@ -184,6 +183,13 @@ test("comment routes require login, same origin and a published target; reject s
     assert.equal((await post(input, "https://other.example")).status, 403);
     signedIn = false;
     assert.equal((await post(input)).status, 401);
+    assert.equal((await post({ ...input, guestName: "   " })).status, 400);
+    const guest = await post({ ...input, guestName: "  Visitor  " });
+    assert.equal(guest.status, 201);
+    const guestComment = (await guest.json()).data;
+    assert.equal(guestComment.author, "Visitor");
+    assert.equal(guestComment.isGuest, true);
+    assert.equal(guestComment.avatarUrl, null);
     signedIn = true;
     assert.equal(
       (await post({ ...input, author: "Impersonated" })).status,
@@ -203,17 +209,41 @@ test("comment routes require login, same origin and a published target; reject s
         .status,
       404,
     );
-    const posted = await post(input);
+    const posted = await post({
+      ...input,
+      parentId: guestComment.id,
+      guestName: "Ignored",
+    });
     assert.equal(posted.status, 201);
-    assert.equal((await posted.json()).data.author, "Reader");
+    const member = (await posted.json()).data;
+    assert.equal(member.author, "Reader");
+    assert.equal(member.isGuest, false);
+    assert.equal(member.replyTo, "Visitor");
+    signedIn = false;
+    const guestReply = await post({
+      ...input,
+      parentId: member.id,
+      guestName: "Second visitor",
+    });
+    assert.equal(guestReply.status, 201);
+    assert.equal((await guestReply.json()).data.replyTo, "Reader");
     const listed = await routes.list(
       new Request(`${origin}/api/v1/comments?type=page&id=about&locale=zh-CN`),
       context,
     );
     assert.equal(listed.status, 200);
     const result = (await listed.json()).data;
-    assert.equal(result.items.length, 1);
+    assert.equal(result.items.length, 3);
+    assert.equal(result.items[0].author, "Visitor");
     assert.equal("userId" in result.items[0], false);
+    assert.equal(
+      (await post({ ...input, guestName: "Another name" })).status,
+      201,
+    );
+    assert.equal(
+      (await post({ ...input, guestName: "Changed nickname" })).status,
+      429,
+    );
   } finally {
     await fixture.close();
   }

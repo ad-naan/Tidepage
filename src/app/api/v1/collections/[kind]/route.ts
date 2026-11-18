@@ -17,12 +17,22 @@ import { log } from "@/server/observability/logger";
 
 export const GET = defineRoute<{ kind: string }>(
   async (request, { params, requestId }) => {
-    await requirePrincipal(["admin"]);
     const kind = editorialCollectionSchema.parse((await params).kind);
+    const user = await requirePrincipal(
+      kind === "notes" ? ["admin", "author"] : ["admin"],
+    );
     const id = collectionItemId.parse(
       new URL(request.url).searchParams.get("id"),
     );
-    return jsonData(await openPublishedCollection(kind, id), requestId);
+    return jsonData(
+      await openPublishedCollection(
+        kind,
+        id,
+        undefined,
+        user.role === "admin" ? undefined : { ownerId: user.id, adopt: false },
+      ),
+      requestId,
+    );
   },
 );
 

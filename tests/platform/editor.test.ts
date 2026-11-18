@@ -12,6 +12,10 @@ import { legacyArticlesToDraft } from "../../src/modules/content/domain/legacy-d
 import type { Article } from "../../src/modules/content/domain/models";
 import { readEventStream } from "../../src/shared/http/event-stream";
 import { Schema } from "@tiptap/pm/model";
+import { Editor } from "@tiptap/core";
+import StarterKit from "@tiptap/starter-kit";
+import { CodeBlockEditing } from "../../src/modules/content/ui/rich-text/CodeBlockEditing";
+import { slashCommandBeforeCaret } from "../../src/modules/content/ui/admin/editor/block-commands";
 import { EditorState, NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { history, undo } from "@tiptap/pm/history";
 import {
@@ -22,6 +26,62 @@ import {
   translationSegments,
   applyTranslationSegments,
 } from "../../src/modules/content/domain/translation";
+
+test("partial selections and inline commands produce one isolated code block", () => {
+  const editor = new Editor({
+    element: null,
+    extensions: [StarterKit, CodeBlockEditing],
+    content: {
+      type: "doc",
+      content: [
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "before code" },
+            { type: "hardBreak" },
+            { type: "text", text: "line" },
+          ],
+        },
+        {
+          type: "paragraph",
+          content: [
+            { type: "text", text: "end after", marks: [{ type: "bold" }] },
+          ],
+        },
+        { type: "paragraph", content: [{ type: "text", text: "later" }] },
+      ],
+    },
+  });
+  const original = editor.getJSON();
+  try {
+    editor.commands.setTextSelection({ from: 8, to: 22 });
+    assert.ok(editor.commands.insertCodeBlock());
+    assert.equal(editor.state.doc.child(1).textContent, "code\nline\nend");
+    assert.equal(editor.state.selection.$head.parent.type.name, "codeBlock");
+    assert.equal(editor.state.doc.firstChild?.textContent, "before ");
+    assert.equal(
+      editor.state.doc.child(2).firstChild?.marks[0].type.name,
+      "bold",
+    );
+    assert.equal(editor.state.doc.lastChild?.textContent, "later");
+    assert.ok(editor.commands.continueAfterCode());
+    assert.equal(editor.state.selection.$head.parent.textContent, " after");
+    editor.commands.setContent(original);
+    editor.commands.setTextSelection(8);
+    assert.ok(editor.commands.insertCodeBlock());
+    assert.equal(editor.state.doc.child(1).textContent, "");
+    assert.equal(editor.state.doc.child(2).firstChild?.text, "code");
+    assert.equal(editor.state.selection.$head.parent.type.name, "codeBlock");
+  } finally {
+    editor.destroy();
+  }
+});
+
+test("slash filtering identifies only the command before the caret", () => {
+  assert.equal(slashCommandBeforeCaret("段中/code")?.[0], "/code");
+  assert.equal(slashCommandBeforeCaret("标题 /代码")?.[1], "代码");
+  assert.equal(slashCommandBeforeCaret("https://example.com/code"), null);
+});
 
 test("moving a block preserves the selection and undoes as one operation", () => {
   const schema = new Schema({

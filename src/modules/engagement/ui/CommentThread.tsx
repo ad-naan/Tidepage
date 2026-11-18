@@ -12,6 +12,8 @@ import type {
 import { useIdentity } from "@/modules/identity/ui/IdentityProvider";
 import { apiGet, apiSend, ApiClientError } from "@/shared/http/client";
 import { Button, IconButton } from "@/shared/ui/button/Button";
+import { Field } from "@/shared/ui/field/Field";
+import { Input } from "@/shared/ui/field/Input";
 import { RichText } from "@/modules/content/ui/rich-text/RichText";
 import {
   documentText,
@@ -67,6 +69,7 @@ function Thread({
   const t = useTranslations("comments");
   const locale = useLocale();
   const { principal, openLogin } = useIdentity();
+  const [guestName, setGuestName] = useState("");
   const [items, setItems] = useState<Comment[]>([]);
   const [next, setNext] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -167,10 +170,7 @@ function Thread({
   }, [focusRequest]);
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (!principal) {
-      openLogin();
-      return;
-    }
+    if (!principal && !guestName.trim()) return;
     if (!text || text.length > 2000 || sending) return;
     setSending(true);
     setSendError("");
@@ -180,6 +180,7 @@ function Thread({
         target,
         locale,
         document: draft,
+        ...(!principal && { guestName: guestName.trim() }),
         ...(reply ? { parentId: reply.id } : {}),
       });
       if (!active.current) return;
@@ -276,6 +277,17 @@ function Thread({
             </IconButton>
           </div>
         )}
+        {!principal && composerActive && (
+          <Field id={`${fieldId}-guest`} label={t("guestName")} required>
+            <Input
+              autoComplete="nickname"
+              maxLength={40}
+              disabled={sending}
+              value={guestName}
+              onChange={(event) => setGuestName(event.target.value)}
+            />
+          </Field>
+        )}
         <label htmlFor={fieldId}>
           {principal
             ? t("writingAs", { name: principal.displayName })
@@ -338,21 +350,26 @@ function Thread({
         )}
         <div className={styles.formFooter}>
           <span className={styles.hint}>
-            {principal ? t("limit", { count: text.length }) : t("loginHint")}
+            {composerActive
+              ? t("limit", { count: text.length })
+              : !principal && t("guestHint")}
           </span>
-          {principal ? (
+          {!principal && (
+            <Button variant="quiet" size="sm" onClick={openLogin}>
+              {t("login")}
+            </Button>
+          )}
+          {composerActive && (
             <Button
               type="submit"
               variant="primary"
               size="sm"
               busy={sending}
-              disabled={!text || text.length > 2000}
+              disabled={
+                !text || text.length > 2000 || (!principal && !guestName.trim())
+              }
             >
               {t("submit")}
-            </Button>
-          ) : (
-            <Button variant="quiet" size="sm" onClick={openLogin}>
-              {t("login")}
             </Button>
           )}
         </div>

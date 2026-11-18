@@ -23,9 +23,10 @@ export const commentsTable = pgTable(
     targetType: text("target_type").$type<DiscussionTarget["type"]>().notNull(),
     targetId: text("target_id").notNull(),
     locale: text("locale").$type<Locale>().notNull(),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => usersTable.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => usersTable.id, {
+      onDelete: "cascade",
+    }),
+    guestName: text("guest_name"),
     parentId: uuid("parent_id"),
     body: text("body").notNull(),
     document: jsonb("document").$type<EditorNode>(),
@@ -34,6 +35,10 @@ export const commentsTable = pgTable(
       .defaultNow(),
   },
   (table) => [
+    check(
+      "comments_author_valid",
+      sql`(${table.userId} is not null and ${table.guestName} is null) or (${table.userId} is null and ${table.guestName} is not null and char_length(trim(${table.guestName})) between 1 and 40)`,
+    ),
     index("comments_thread_idx").on(
       table.targetType,
       table.targetId,

@@ -12,7 +12,7 @@ export function tagKeySql(value: SQL) {
   return sql`lower(${tagLabelSql(value)})`;
 }
 export async function queryContentTags(
-  query: TagQuery,
+  query: Omit<TagQuery, "limit"> & { limit?: number },
   db: Database = getDb(),
 ): Promise<ContentTag[]> {
   const pattern = `%${tagKey(query.q).replace(/[\\%_]/g, "\\$&")}%`;
@@ -32,7 +32,8 @@ export async function queryContentTags(
     )
     select key, min(label collate "C") as label, count(distinct content_id)::int as count
     from labels where key <> '' and key like ${pattern}
-    group by key order by count desc, key collate "C" asc limit ${query.limit}
+    group by key order by count desc, key collate "C" asc
+    ${query.limit === undefined ? sql.empty() : sql`limit ${query.limit}`}
   `);
   return result.rows as ContentTag[];
 }

@@ -1,6 +1,6 @@
 ﻿"use client";
 import { DateTime } from "@/shared/ui/typography/DateTime";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { listItemMotion } from "@/shared/lib/motion";
 import { useFormatter, useTranslations } from "next-intl";
@@ -106,7 +106,6 @@ function NotesContent({
       />
       <div className={styles.toolbar}>
         <SketchLabel kind="leaf">{t("year")}</SketchLabel>
-        <TagFilter kind="notes" tags={tags} />
         <Button
           className={styles.filter}
           disabled={loading || error}
@@ -129,6 +128,7 @@ function NotesContent({
                 })}
           {onlySaved && <HanddrawnMark className={styles.filterMark} />}
         </Button>
+        <TagFilter kind="notes" tags={tags} />
         <PencilLine className={styles.shore} />
       </div>
       <EngagementStatus />
@@ -164,7 +164,7 @@ function NotesContent({
                   })}
                 </h2>
               )}
-              <div className={styles.row}>
+              <div className={styles.row} data-photo={!!note.cover}>
                 <div className={styles.story}>
                   <div className={styles.date}>
                     <DateTime value={note.publishedOn} />
@@ -216,7 +216,19 @@ function NotesContent({
                     />
                   </div>
                 </div>
-                <figure className={styles.cover} data-illustrated={!note.cover}>
+                <figure
+                  className={styles.cover}
+                  data-illustrated={!note.cover}
+                  style={
+                    note.cover?.dimensions
+                      ? ({
+                          "--photo-ratio":
+                            note.cover.dimensions.width /
+                            note.cover.dimensions.height,
+                        } as CSSProperties)
+                      : undefined
+                  }
+                >
                   <PencilFrame kind="note" />
                   {note.cover ? (
                     <>
@@ -224,13 +236,16 @@ function NotesContent({
                         src={note.cover.assetId}
                         alt={note.cover.alt}
                         loading="lazy"
-                        fit="cover"
-                        sizes="(max-width: 420px) 88vw, 360px"
+                        className={styles.photo}
+                        fit="contain"
+                        sizes="(max-width: 400px) 88vw, 360px"
                       />
-                      <span className={styles.imageCount} aria-hidden="true">
-                        <Images size={13} />
-                        {note.imageCount}
-                      </span>
+                      {note.imageCount > 1 && (
+                        <span className={styles.imageCount} aria-hidden="true">
+                          <Images size={13} />
+                          {note.imageCount}
+                        </span>
+                      )}
                     </>
                   ) : (
                     <CoastalVignette kind={noteSketch(note.id)} />

@@ -25,19 +25,10 @@
   gap: 6px;
 }
 .scrollHost {
-  height: clamp(280px, 48dvh, 520px);
   min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
-  scroll-padding-block: 24px;
-}
-.root[data-expanded="true"] .scrollHost {
-  height: min(72dvh, 820px);
 }
 .root:fullscreen {
+  --editor-toolbar-top: 0px;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -49,7 +40,9 @@
 }
 .root:fullscreen .scrollHost {
   flex: 1;
-  height: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block: 24px;
 }
 .root:fullscreen .document {
   width: 100%;
@@ -60,8 +53,8 @@
 }
 .toolbar {
   min-height: 46px;
-  position: relative;
-  top: 0;
+  position: var(--editor-toolbar-position, relative);
+  top: var(--editor-toolbar-top, 0px);
   z-index: 5;
   display: flex;
   flex-wrap: wrap;

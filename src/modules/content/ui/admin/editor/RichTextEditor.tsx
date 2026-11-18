@@ -16,6 +16,7 @@ import { StickerNode } from "../../rich-text/StickerNode";
 import { FontSizeMark } from "../../rich-text/RichTextMarks";
 import {
   Bold,
+  Code2,
   Italic,
   Link2,
   Maximize,
@@ -36,7 +37,15 @@ import {
 import { MediaPicker } from "@/modules/media/ui/admin/MediaPicker";
 import type { ImageUploader } from "@/modules/media/domain/assets";
 import { EditorToolbar } from "./EditorToolbar";
-import { searchBlockCommands, type BlockCommand } from "./block-commands";
+import {
+  searchBlockCommands,
+  slashCommandBeforeCaret,
+  type BlockCommand,
+} from "./block-commands";
+import {
+  CodeBlockEditing,
+  replaceWithTextBlock,
+} from "../../rich-text/CodeBlockEditing";
 import {
   safeWebUrl,
   type EditorNode,
@@ -125,7 +134,7 @@ export function RichTextEditor({
   const root = useRef<HTMLDivElement>(null);
   const bubble = useRef<HTMLDivElement>(null);
   const scrollHost = useRef<HTMLDivElement>(null);
-  const [expanded, setExpanded] = useState(false);
+  const [scrollTarget, setScrollTarget] = useState<HTMLElement | Window>();
   const [fullscreen, setFullscreen] = useState(false);
   const [fullscreenAvailable, setFullscreenAvailable] = useState(false);
   useEffect(() => {
@@ -280,6 +289,7 @@ export function RichTextEditor({
         },
       }),
       Placeholder.configure({ placeholder: t("placeholder") }),
+      CodeBlockEditing,
       AssistantTarget.configure({ className: styles.aiTarget }),
       AssistantWorkspace,
       TaskList,
@@ -441,6 +451,18 @@ export function RichTextEditor({
   });
   editorRef.current = editor;
   useEffect(() => {
+    if (!editor) return;
+    function measure() {
+      let host: HTMLElement | null = scrollHost.current;
+      while (host && !/^(auto|scroll)$/.test(getComputedStyle(host).overflowY))
+        host = host.parentElement;
+      setScrollTarget(host ?? window);
+    }
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, [editor, fullscreen, active]);
+  useEffect(() => {
     const element = bubble.current;
     if (!editor || !element || assistantOpen || !active || readOnly) return;
     let frame = 0;
@@ -495,18 +517,23 @@ export function RichTextEditor({
   );
   syncSlash.current = (e) => {
     const { $from, empty, from } = e.state.selection;
-    const text = $from.parent.textBetween(0, $from.parentOffset, "\n");
+    const text = $from.parent.textBetween(
+      0,
+      $from.parentOffset,
+      "\n",
+      "\ufffc",
+    );
     const match =
       empty &&
-      $from.parent.type.name === "paragraph" &&
-      /^\/([^\n/]{0,40})$/.exec(text);
+      ["paragraph", "heading"].includes($from.parent.type.name) &&
+      slashCommandBeforeCaret(text);
     if (!match) {
       dismissed.current = null;
       slashRange.current = null;
       setSlash(null);
       return;
     }
-    const start = from - text.length;
+    const start = from - match[0].length;
     if (dismissed.current === start) return;
     slashRange.current = { from: start, to: from };
     if (slashRef.current !== match[1]) setSlashIndex(0);
@@ -514,8 +541,12 @@ export function RichTextEditor({
     const bounds = root.current?.getBoundingClientRect();
     if (!bounds) return;
     const caret = e.view.coordsAtPos(from);
-    const bottom =
-      scrollHost.current?.getBoundingClientRect().bottom ?? innerHeight;
+    const bottom = Math.min(
+      innerHeight,
+      scrollTarget instanceof HTMLElement
+        ? scrollTarget.getBoundingClientRect().bottom
+        : innerHeight,
+    );
     setSlashPosition({
       left: Math.max(0, Math.min(caret.left - bounds.left, bounds.width - 280)),
       top:
@@ -542,20 +573,34 @@ export function RichTextEditor({
     setAssistantOpen(editor.state.selection.empty);
   };
   actionRef.current = (key) => {
-    if (!editor) return;
-    if (slashRange.current && slashRef.current !== null)
-      editor.commands.deleteRange(slashRange.current);
+    if (!editor?.isEditable) return;
+    const range = slashRef.current !== null ? slashRange.current : null;
+    const chain = editor.chain().focus();
+    if (range) chain.deleteRange(range);
     slashRange.current = null;
     setSlash(null);
+    if (
+      range &&
+      ["heading", "subheading", "bullet", "ordered", "tasks", "quote"].includes(
+        key,
+      )
+    ) {
+      chain.command(({ tr, state }) => {
+        if (tr.selection.$from.parent.content.size)
+          replaceWithTextBlock(tr, state.schema.nodes.paragraph.create());
+        return true;
+      });
+    }
     if (key === "ai") {
+      chain.run();
       writingAction.current();
       return;
     }
     if (key === "diagram") {
+      chain.run();
       openDiagram();
       return;
     }
-    const chain = editor.chain().focus();
     if (key === "heading") chain.setHeading({ level: 2 }).run();
     else if (key === "subheading") chain.setHeading({ level: 3 }).run();
     else if (key === "bullet") chain.toggleBulletList().run();
@@ -574,12 +619,15 @@ export function RichTextEditor({
           content: [{ type: "paragraph" }],
         })
         .run();
-    else if (key === "code") chain.toggleCodeBlock().run();
+    else if (key === "code") chain.insertCodeBlock().run();
     else if (key === "divider") chain.setHorizontalRule().run();
     else if (key === "table")
       chain.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
-    else if (key === "image") setImageOpen(true);
-    else openReference(key);
+    else {
+      chain.run();
+      if (key === "image") setImageOpen(true);
+      else openReference(key);
+    }
   };
   useEffect(() => {
     slashList.current
@@ -611,7 +659,6 @@ export function RichTextEditor({
     <div
       className={styles.root}
       ref={root}
-      data-expanded={expanded}
       onDragStart={(event) => {
         const target = event.target as HTMLElement;
         if (!target.closest("[data-drag-handle]") || !event.dataTransfer)
@@ -670,15 +717,6 @@ export function RichTextEditor({
                 </Button>
               </div>
             )}
-            <Button
-              variant="quiet"
-              size="sm"
-              aria-pressed={expanded}
-              disabled={fullscreen}
-              onClick={() => setExpanded(!expanded)}
-            >
-              {t(expanded ? "normalHeight" : "expandHeight")}
-            </Button>
             {fullscreenAvailable && (
               <Button
                 variant="quiet"
@@ -812,7 +850,7 @@ export function RichTextEditor({
       <div
         ref={scrollHost}
         className={styles.scrollHost}
-        data-custom-scroll={t("bodyLabel")}
+        data-custom-scroll={fullscreen ? t("bodyLabel") : undefined}
         onScroll={() => setSlash(null)}
       >
         <EditorContent editor={editor} className={styles.document} />
@@ -850,7 +888,7 @@ export function RichTextEditor({
           options={{
             placement: "top",
             offset: 8,
-            scrollTarget: scrollHost.current ?? window,
+            scrollTarget,
           }}
           shouldShow={({ state }) =>
             editor.isEditable &&
@@ -891,6 +929,15 @@ export function RichTextEditor({
                 onClick={() => editor.chain().focus().toggleItalic().run()}
               >
                 <Italic size={15} />
+              </IconButton>
+              <IconButton
+                aria-label={t("blocks.code")}
+                title={`${t("blocks.code")} · Ctrl/⌘ Alt C`}
+                disabled={!editor.can().insertCodeBlock()}
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => editor.chain().focus().insertCodeBlock().run()}
+              >
+                <Code2 size={15} />
               </IconButton>
               <IconButton
                 aria-label={t("inlineLink")}
@@ -936,6 +983,9 @@ export function RichTextEditor({
             {(
               [
                 ["slash", "/"],
+                ["codeBlock", "Ctrl / Cmd + Alt + C"],
+                ["exitCode", "Ctrl / Cmd + Enter"],
+                ["inlineCode", "Ctrl / Cmd + E"],
                 ["bold", "Ctrl / Cmd B"],
                 ["italic", "Ctrl / Cmd I"],
                 ["link", "Ctrl / Cmd K"],

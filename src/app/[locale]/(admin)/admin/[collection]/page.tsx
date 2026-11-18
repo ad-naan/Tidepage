@@ -22,11 +22,15 @@ export default async function Page({
   if (kind === "gallery" && !isOwner) notFound();
   const [drafts, published] = await Promise.all([
     workbenchRecords().read(principal.id, `collection:${kind}`),
-    isOwner
-      ? kind === "gallery"
-        ? listGalleryPublications(principal.id)
-        : listPublishedCollection(kind)
-      : [],
+    kind === "gallery"
+      ? listGalleryPublications(principal.id)
+      : isOwner || kind === "notes"
+        ? listPublishedCollection(
+            kind,
+            undefined,
+            isOwner ? undefined : principal.id,
+          )
+        : [],
   ]);
   return (
     <ContentCollectionView

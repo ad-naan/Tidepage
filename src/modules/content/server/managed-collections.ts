@@ -27,6 +27,7 @@ type Item = z.infer<typeof managedItemSchema>;
 export async function listPublishedCollection(
   kind: EditorialCollection,
   db: Database = getDb(),
+  ownerId?: string,
 ) {
   const table = collectionTables[kind];
   const title =
@@ -42,7 +43,12 @@ export async function listPublishedCollection(
       title: sql<string>`left(${title}, 140)`,
     })
     .from(table)
-    .where(eq(table.visibility, "published"))
+    .where(
+      and(
+        eq(table.visibility, "published"),
+        ownerId ? eq(table.sourceOwner, ownerId) : undefined,
+      ),
+    )
     .orderBy(desc(table.publishedAt), asc(table.id), asc(table.locale));
   const entries = new Map<string, PublishedCollectionItem>();
   for (const row of rows) {

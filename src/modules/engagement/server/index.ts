@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { getDb, type Database } from "@/server/db/client";
-import { notFoundError } from "@/server/http/errors";
+import { notFoundError, unauthorizedError } from "@/server/http/errors";
 import { usersTable } from "@/modules/identity/server/schema";
 import { commentsTable as comments } from "@/modules/engagement/infrastructure/schema";
 import {
@@ -32,11 +32,14 @@ export function discussionStore(db: Database = getDb()) {
     id: comments.id,
     body: comments.body,
     document: comments.document,
-    author: usersTable.displayName,
+    author: sql<string>`coalesce(${usersTable.displayName}, ${comments.guestName})`,
+    isGuest: sql<boolean>`${comments.userId} is null`,
     avatarUrl: profileAvatarColumn(usersTable.id),
     createdAt: comments.createdAt,
     parentId: comments.parentId,
-    replyTo: parentAuthor.displayName,
+    replyTo: sql<
+      string | null
+    >`coalesce(${parentAuthor.displayName}, ${parent.guestName})`,
   };
   const serialize = (
     row: Omit<Comment, "createdAt"> & { createdAt: Date },
@@ -63,7 +66,7 @@ export function discussionStore(db: Database = getDb()) {
       const rows = await db
         .select(fields)
         .from(comments)
-        .innerJoin(usersTable, eq(comments.userId, usersTable.id))
+        .leftJoin(usersTable, eq(comments.userId, usersTable.id))
         .leftJoin(parent, eq(comments.parentId, parent.id))
         .leftJoin(parentAuthor, eq(parent.userId, parentAuthor.id))
         .where(and(thread(target, locale), beyondCursor))
@@ -72,8 +75,9 @@ export function discussionStore(db: Database = getDb()) {
       const items = rows.slice(0, 20).map(serialize);
       return { items, next: rows.length > 20 ? items.at(-1)!.id : null };
     },
-    async create(userId: string, raw: unknown): Promise<Comment> {
+    async create(userId: string | null, raw: unknown): Promise<Comment> {
       const input = newCommentSchema.parse(raw);
+      if (!userId && !input.guestName) throw unauthorizedError();
       if (input.parentId) {
         const [reply] = await db
           .select({ id: comments.id })
@@ -94,6 +98,7 @@ export function discussionStore(db: Database = getDb()) {
           targetId: input.target.id,
           locale: input.locale,
           userId,
+          guestName: userId ? null : input.guestName,
           body: input.body,
           document: input.document,
           parentId: input.parentId,
@@ -102,7 +107,7 @@ export function discussionStore(db: Database = getDb()) {
       const [row] = await db
         .select(fields)
         .from(comments)
-        .innerJoin(usersTable, eq(comments.userId, usersTable.id))
+        .leftJoin(usersTable, eq(comments.userId, usersTable.id))
         .leftJoin(parent, eq(comments.parentId, parent.id))
         .leftJoin(parentAuthor, eq(parent.userId, parentAuthor.id))
         .where(eq(comments.id, created.id))

@@ -11,7 +11,19 @@ export default async function Page() {
   ]);
   return (
     <ArticleManagerView
-      initialItems={drafts.value ?? []}
+      initialItems={(drafts.value ?? []).map(
+        ({ id, revision, deletedAt, translations }) => ({
+          id,
+          revision,
+          deletedAt,
+          translations: Object.fromEntries(
+            Object.entries(translations).map(([locale, { title }]) => [
+              locale,
+              { title },
+            ]),
+          ),
+        }),
+      )}
       published={published}
       canReorder={principal.role === "admin"}
     />

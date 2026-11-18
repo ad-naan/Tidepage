@@ -88,7 +88,6 @@ export function ArticlesView({
             );
           }}
         />
-        <TagFilter kind="articles" tags={tags} />
         <label className="archive-search">
           <Search size={13} aria-hidden="true" />
           <Input
@@ -102,6 +101,7 @@ export function ArticlesView({
           />
           <PencilLine kind="fold" />
         </label>
+        <TagFilter kind="articles" tags={tags} />
         <PencilLine className="toolbar-shore" />
       </div>
       <div className="archive-label">

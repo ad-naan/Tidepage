@@ -1,0 +1,3 @@
+ALTER TABLE "comments" ALTER COLUMN "user_id" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "comments" ADD COLUMN "guest_name" text;--> statement-breakpoint
+ALTER TABLE "comments" ADD CONSTRAINT "comments_author_valid" CHECK (("comments"."user_id" is not null and "comments"."guest_name" is null) or ("comments"."user_id" is null and "comments"."guest_name" is not null and char_length(trim("comments"."guest_name")) between 1 and 40));

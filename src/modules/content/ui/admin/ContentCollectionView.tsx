@@ -27,7 +27,7 @@ import { Button } from "@/shared/ui/button/Button";
 import { ActionBar } from "@/shared/ui/action-bar/ActionBar";
 import { Anchor } from "@/shared/ui/link/Anchor";
 import { Dialog } from "@/shared/ui/dialog/Dialog";
-import { FilterTabs } from "@/shared/ui/filter-tabs/FilterTabs";
+import { EditorialList } from "./EditorialList";
 import { MediaPicker } from "@/modules/media/ui/admin/MediaPicker";
 import { useNotice } from "@/shared/ui/feedback/NoticeProvider";
 import styles from "./admin.module.css";
@@ -100,7 +100,6 @@ export function ContentCollectionView({
   const [busy, setBusy] = useState(false);
   const [media, setMedia] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [view, setView] = useState("active");
   const [deleting, setDeleting] = useState<DeleteTarget | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
   const [photoAsset, setPhotoAsset] = useState<ImageAsset | null>(null);
@@ -129,9 +128,18 @@ export function ContentCollectionView({
   const publishedById = new Map(
     published.map((item) => [item.id, item.titles]),
   );
-  const shownDrafts = items.filter(
-    (item) => !!item.deletedAt === (view === "trash"),
-  );
+  const rows = [
+    ...items.map((item) => ({
+      id: item.id,
+      draft: item,
+      titles: publishedById.get(item.id),
+    })),
+    ...publishedOnly.map(({ id, titles }) => ({
+      id,
+      draft: undefined,
+      titles,
+    })),
+  ];
   const titleKey = collectionTitleKey[kind];
   const translation = value?.translations[locale];
   const visibleHere =
@@ -422,45 +430,43 @@ export function ContentCollectionView({
         </div>
       </header>
       {!value && error && <p role="alert">{error}</p>}
-      {!value && (
-        <FilterTabs
-          label={t("crud.filter")}
-          value={view}
-          onChange={setView}
-          options={[
-            {
-              value: "active",
-              label: t("editorialList.all"),
-              count:
-                items.filter((item) => !item.deletedAt).length +
-                publishedOnly.length,
-            },
-            {
-              value: "trash",
-              label: t("crud.trash"),
-              count: items.filter((item) => !!item.deletedAt).length,
-            },
-          ]}
-        />
-      )}
-      {!value && (
-        <ul className={styles.list}>
-          {shownDrafts.map((item) => (
-            <li key={item.id}>
+      <EditorialList
+        hidden={!!value}
+        items={rows}
+        statusOf={({ draft, titles }) =>
+          draft?.deletedAt ? "trash" : titles ? "published" : "draft"
+        }
+        searchText={({ draft, titles }) =>
+          [
+            ...Object.values(titles ?? {}),
+            ...Object.values(draft?.translations ?? {}).map(
+              (copy) => copy[titleKey],
+            ),
+          ].join("\n")
+        }
+      >
+        {({ id, draft: item, titles }) => {
+          const title = item
+            ? titleFor(item)
+            : titles?.[uiLocale] ||
+              locales.map((code) => titles?.[code]).find(Boolean) ||
+              t("articles.untitled");
+          return (
+            <li key={id}>
               <div>
-                <h2>{titleFor(item)}</h2>
+                <h2>{title}</h2>
                 <p>
-                  {item.deletedAt
+                  {item?.deletedAt
                     ? t("editorialList.deleted")
-                    : publishedById.has(item.id)
+                    : titles
                       ? t("collection.publishedLanguages", {
-                          languages: languageNames(publishedById.get(item.id)!),
+                          languages: languageNames(titles),
                         })
                       : t("editorialList.draft")}
                 </p>
               </div>
               <div className={styles.actions}>
-                {item.deletedAt ? (
+                {item?.deletedAt ? (
                   <Button
                     variant="quiet"
                     busy={busy}
@@ -472,8 +478,11 @@ export function ContentCollectionView({
                   <>
                     <Button
                       variant="quiet"
-                      disabled={!!opening}
-                      onClick={() => edit(item)}
+                      busy={opening === id}
+                      disabled={!!opening && opening !== id}
+                      onClick={() =>
+                        item ? edit(item) : void openPublished(id)
+                      }
                     >
                       {t("edit")}
                     </Button>
@@ -483,9 +492,9 @@ export function ContentCollectionView({
                       disabled={busy || !!opening}
                       onClick={() =>
                         setDeleting({
-                          id: item.id,
-                          revision: item.revision,
-                          title: titleFor(item),
+                          id,
+                          revision: item?.revision ?? 0,
+                          title,
                         })
                       }
                     >
@@ -495,58 +504,9 @@ export function ContentCollectionView({
                 )}
               </div>
             </li>
-          ))}
-          {view !== "trash" &&
-            publishedOnly.map(({ id, titles }) => (
-              <li key={id}>
-                <div>
-                  <h2>
-                    {titles[uiLocale] ||
-                      locales.map((code) => titles[code]).find(Boolean) ||
-                      t("articles.untitled")}
-                  </h2>
-                  <p>
-                    {t("collection.publishedLanguages", {
-                      languages: languageNames(titles),
-                    })}
-                  </p>
-                </div>
-                <div className={styles.actions}>
-                  <Button
-                    variant="quiet"
-                    busy={opening === id}
-                    disabled={opening !== null && opening !== id}
-                    onClick={() => void openPublished(id)}
-                  >
-                    {t("edit")}
-                  </Button>
-                  <Button
-                    variant="quiet"
-                    className={styles.deleteButton}
-                    disabled={busy || !!opening}
-                    onClick={() =>
-                      setDeleting({
-                        id,
-                        revision: 0,
-                        title:
-                          titles[uiLocale] ||
-                          locales.map((code) => titles[code]).find(Boolean) ||
-                          t("articles.untitled"),
-                      })
-                    }
-                  >
-                    {t("editorialList.delete")}
-                  </Button>
-                </div>
-              </li>
-            ))}
-        </ul>
-      )}
-      {!value &&
-        !shownDrafts.length &&
-        (view === "trash" || !publishedOnly.length) && (
-          <p className={styles.empty}>{t("editorialList.empty")}</p>
-        )}
+          );
+        }}
+      </EditorialList>
       {value && (
         <section
           className={styles.collectionEditor}

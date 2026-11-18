@@ -16,6 +16,8 @@ import {
   Superscript,
   Subscript,
   Code,
+  Code2,
+  CornerDownRight,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button, IconButton } from "@/shared/ui/button/Button";
@@ -85,6 +87,7 @@ export function EditorToolbar({
               : "paragraph",
         table: e.isActive("table"),
         codeBlock: e.isActive("codeBlock"),
+        canInsertCode: e.can().insertCodeBlock(),
         fontSize:
           isFontSize(size) && e.isActive("fontSize", { size })
             ? String(size)
@@ -216,6 +219,25 @@ export function EditorToolbar({
             </IconButton>
           ))}
           <IconButton
+            aria-label={
+              state.codeBlock ? t("shortcutLabels.exitCode") : t("blocks.code")
+            }
+            title={
+              state.codeBlock
+                ? `${t("shortcutLabels.exitCode")} · Ctrl/⌘ Enter`
+                : `${t("blocks.code")} · Ctrl/⌘ Alt C`
+            }
+            disabled={!state.canInsertCode}
+            onPointerDown={(event) => event.preventDefault()}
+            onClick={() => editor.chain().focus().insertCodeBlock().run()}
+          >
+            {state.codeBlock ? (
+              <CornerDownRight size={15} />
+            ) : (
+              <Code2 size={15} />
+            )}
+          </IconButton>
+          <IconButton
             aria-label={t("inlineLink")}
             title={`${t("inlineLink")} · Ctrl/⌘ K`}
             aria-pressed={state.link}
@@ -267,6 +289,17 @@ export function EditorToolbar({
                 onKeyDown={(e) => {
                   if (e.key === "Escape") {
                     trigger.current?.focus({ preventScroll: true });
+                    return;
+                  }
+                  if (
+                    e.key === "Enter" &&
+                    e.target === search.current &&
+                    !e.nativeEvent.isComposing &&
+                    filtered.length
+                  ) {
+                    e.preventDefault();
+                    menu.setOpen(false);
+                    onInsert(filtered[0].key);
                     return;
                   }
                   if (

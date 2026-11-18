@@ -22,7 +22,7 @@ export default async function Page({
   if (!parsed.success) return redirect({ href: "/articles", locale });
   const [result, tags] = await Promise.all([
     listArticles({ ...parsed.data, locale }),
-    getContentTags({ locale, kind: "articles", q: "", limit: 8 }),
+    getContentTags({ locale, kind: "articles", q: "" }),
   ]);
   return (
     <ArticlesView result={result} category={parsed.data.category} tags={tags} />

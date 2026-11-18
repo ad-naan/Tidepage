@@ -30,8 +30,6 @@
 }
 .document :global(.tiptap) {
   min-height: 100px;
-  max-height: 340px;
-  overflow: auto;
   padding: 12px 14px;
   font: 400 14px/1.85 var(--font-reading);
   overflow-wrap: anywhere;

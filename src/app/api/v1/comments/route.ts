@@ -1,4 +1,4 @@
-import { requirePrincipal } from "@/modules/identity/server";
+import { getCurrentPrincipal } from "@/modules/identity/server";
 import {
   discussionStore,
   requireDiscussionTarget,
@@ -8,7 +8,7 @@ import { createDiscussionRoutes } from "@/modules/engagement/server/http";
 const routes = createDiscussionRoutes({
   store: discussionStore,
   requireTarget: requireDiscussionTarget,
-  authorize: () => requirePrincipal(),
+  authorize: getCurrentPrincipal,
 });
 export const GET = routes.list;
 export const POST = routes.create;

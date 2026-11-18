@@ -98,7 +98,7 @@ export async function getEngagementOverview(
           'id', concat(latest.kind, '-', latest.position),
           'kind', latest.kind, 'type', latest.type, 'targetId', latest.target_id,
           'locale', latest.locale, 'title', latest.title, 'createdAt', latest.created_at,
-          'author', ${usersTable.displayName}, 'body', ${comments.body},
+          'author', coalesce(${usersTable.displayName}, ${comments.guestName}), 'body', ${comments.body},
           'document', ${comments.document},
           'readerId', case when ${siteWide} and ${usersTable.role} = 'reader' then ${usersTable.id} end
         ) order by latest.created_at desc, latest.event_id desc, latest.kind, latest.type, latest.target_id, latest.locale)

@@ -51,6 +51,11 @@ export const blockCommands = [
 ] as const;
 export type BlockCommand = (typeof blockCommands)[number]["key"];
 
+export function slashCommandBeforeCaret(text: string) {
+  if (/\w+:\/\/\S*$/.test(text)) return null;
+  return /(?<![:/])\/([\p{L}\p{N}_ -]{0,40})$/u.exec(text);
+}
+
 export function searchBlockCommands(
   query: string,
   hasWritingAssistant: boolean,

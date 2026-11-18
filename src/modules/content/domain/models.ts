@@ -7,7 +7,10 @@ import { editorDocumentSchema } from "./editor-document";
 import { categorySchema, sketchSchema } from "./taxonomy";
 import type { NoteImage } from "./note-images";
 import { isUploadedAssetId } from "@/shared/contracts/asset-path";
-import type { ImageDimensionsBySource } from "@/shared/contracts/image-dimensions";
+import type {
+  ImageDimensions,
+  ImageDimensionsBySource,
+} from "@/shared/contracts/image-dimensions";
 
 export { categorySchema, sketchSchema } from "./taxonomy";
 export const slugSchema = z
@@ -74,7 +77,9 @@ export type NoteListEntry = Omit<
   Note,
   "body" | "images" | "imageDimensions"
 > & {
-  cover: Pick<NoteImage, "assetId" | "alt"> | null;
+  cover:
+    | (Pick<NoteImage, "assetId" | "alt"> & { dimensions?: ImageDimensions })
+    | null;
   imageCount: number;
   truncated: boolean;
 };
