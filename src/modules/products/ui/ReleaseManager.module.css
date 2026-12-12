@@ -1,0 +1,113 @@
+.manager,
+.form,
+.asset {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  font: 400 var(--text-body)/1.65 var(--font-ui);
+}
+.manager > header {
+  margin-bottom: var(--space-2);
+}
+.manager small,
+.empty,
+.version time,
+.version p,
+.row small {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.manager a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  font-size: var(--text-sm);
+}
+.row,
+.footer,
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.row > *:last-child,
+.footer {
+  margin-inline-start: auto;
+}
+.row > button:first-child {
+  max-width: min(100%, 340px);
+}
+.grid,
+.endpoint,
+.version {
+  display: grid;
+  align-items: center;
+  gap: var(--space-3);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.endpoint {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.endpoint input {
+  font: 400 var(--text-sm)/1.8 var(--font-code);
+}
+.asset {
+  padding-block: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+.version {
+  grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr) auto auto;
+  padding-block: var(--space-3);
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.version p {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.version h3,
+.row h3 {
+  font: 500 var(--text-reading)/1.6 var(--font-ui);
+}
+.toggle {
+  align-self: end;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: var(--text-sm);
+}
+.footer {
+  justify-content: end;
+  min-width: 0;
+}
+.footer p,
+.form p[role="alert"] {
+  color: var(--accent);
+  font-size: var(--text-sm);
+  flex: 1 1 210px;
+}
+@media (max-width: 700px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .version {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .version p {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .version time {
+    grid-row: 3;
+  }
+  .version button {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .row {
+    gap: var(--space-2);
+  }
+}

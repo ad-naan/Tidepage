@@ -1,49 +1,80 @@
 "use client";
-import { ProgressiveList } from "@/shared/ui/loading/ProgressiveList";
-import { Button } from "@/shared/ui/button/Button";
-import { FilterTabs } from "@/shared/ui/filter-tabs/FilterTabs";
-import {
-  PencilFrame,
-  PencilLine,
-  CoastGlyph,
-  SketchLabel,
-} from "@/shared/ui/drawing/CoastalMarks";
-import { ContentHeading } from "@/modules/content/ui/layout/ContentHeading";
-import styles from "./ProjectsView.module.css";
 
-import { useTranslations } from "next-intl";
 import { useState } from "react";
-import { motion, useReducedMotion } from "motion/react";
-import { listItemMotion } from "@/shared/lib/motion";
-import { ArrowUpRight } from "lucide-react";
-import type { Project } from "@/modules/content/domain/models";
-import { CoastalVignette } from "@/shared/ui/illustration/CoastalVignette";
+import { useTranslations } from "next-intl";
+import { ArrowUpRight, Github } from "lucide-react";
+import { siteAssets } from "@/shared/config/assets";
+import type { EditorNode } from "@/shared/contracts/rich-text";
+import type { ImageDimensionsBySource } from "@/shared/contracts/image-dimensions";
+import { Button } from "@/shared/ui/button/Button";
 import { Dialog } from "@/shared/ui/dialog/Dialog";
+import { PencilLine, SketchLabel } from "@/shared/ui/drawing/CoastalMarks";
+import { FilterTabs } from "@/shared/ui/filter-tabs/FilterTabs";
+import { CoastalVignette } from "@/shared/ui/illustration/CoastalVignette";
+import { MediaImage } from "@/shared/ui/image/MediaImage";
+import { ExternalLink } from "@/shared/ui/link/Anchor";
+import { ProgressiveList } from "@/shared/ui/loading/ProgressiveList";
+import type { Project } from "@/modules/content/domain/models";
+import { ContentHeading } from "@/modules/content/ui/layout/ContentHeading";
 import { RichText } from "@/modules/content/ui/rich-text/RichText";
 import { Discussion } from "@/modules/engagement/ui/Discussion";
 import { ContentEngagementActions } from "@/modules/engagement/ui/EngagementActions";
-import type { ImageDimensionsBySource } from "@/shared/contracts/image-dimensions";
+import type { Product } from "@/modules/products/domain/models";
+import { ProductReleaseSummary } from "./ProductPortfolio";
+import styles from "./ProjectsView.module.css";
+
+const categories = ["product", "open-source", "experiment"] as const;
+const covers = new Map([
+  ["adnify", siteAssets.portfolioEditor],
+  ["adnify-cli", siteAssets.portfolioTerminal],
+]);
+
+function repositoryLink(node?: EditorNode): string | undefined {
+  for (const mark of node?.marks ?? []) {
+    const href = mark.attrs?.href;
+    if (
+      mark.type === "link" &&
+      typeof href === "string" &&
+      /^https:\/\/github\.com\/[\w-]+\/[\w.-]+\/?$/i.test(href)
+    )
+      return href;
+  }
+  for (const child of node?.content ?? []) {
+    const href = repositoryLink(child);
+    if (href) return href;
+  }
+}
 
 export function ProjectsView({
   projects,
+  products,
   imageDimensions,
   initialId,
 }: {
   projects: Project[];
+  products: Product[];
   imageDimensions?: ImageDimensionsBySource;
   initialId?: string;
 }) {
-  const reduced = useReducedMotion();
   const t = useTranslations("projects");
   const [category, setCategory] = useState("all");
   const [selected, setSelected] = useState<Project | null>(
     () => projects.find((project) => project.id === initialId) ?? null,
   );
   const visible = projects.filter(
-    (p) => category === "all" || p.category === category,
+    (project) => category === "all" || project.category === category,
   );
-  const order = new Map(projects.map(({ id }, index) => [id, index + 1]));
-  const categories = ["all", "product", "open-source", "experiment"] as const;
+  const filters = categories.filter((value) =>
+    projects.some((project) => project.category === value),
+  );
+  const showFilters =
+    new Set(projects.map((project) => project.category)).size > 1 &&
+    filters.length > 0;
+  const releases = products.filter((product) => product.releases.length > 0);
+  const detailCover =
+    selected &&
+    (selected.coverAssetId || covers.get(selected.name.trim().toLowerCase()));
+
   return (
     <div className={`inner-page ${styles.projects}`}>
       <ContentHeading
@@ -51,111 +82,145 @@ export function ProjectsView({
         title={t("title")}
         description={t("description")}
       />
-      <div className={styles.toolbar}>
+      {showFilters && (
         <FilterTabs
           value={category}
-          options={categories.map((value) => ({
+          options={["all" as const, ...filters].map((value) => ({
             value,
             label: t(value),
-            count: projects.filter(
-              (p) => value === "all" || p.category === value,
-            ).length,
           }))}
           label={t("filterLabel")}
           onChange={setCategory}
         />
-      </div>
+      )}
       <ProgressiveList
         key={category}
         items={visible}
-        className={styles.index}
         as="ul"
+        className={styles.gallery}
       >
-        {(p, index) => (
-          <motion.li
-            key={p.id}
-            {...listItemMotion(index, reduced)}
-            className={styles.entry}
-            data-lead={index === 0 && category === "all"}
-          >
-            <span className={styles.number} aria-hidden="true">
-              {String(order.get(p.id)).padStart(2, "0")}
-            </span>
-            <div className={styles.copy}>
-              <p className={styles.meta}>
-                {p.category === "product" ||
-                p.category === "open-source" ||
-                p.category === "experiment"
-                  ? t(p.category)
-                  : p.category}
-                {p.status && <SketchLabel kind="wind">{p.status}</SketchLabel>}
-              </p>
+        {(project, index) => {
+          const cover =
+            project.coverAssetId ||
+            covers.get(project.name.trim().toLowerCase());
+          const repository = repositoryLink(project.body);
+          const kind = categories.find((key) => key === project.category);
+          const projectProducts = releases.filter(
+            (product) => product.projectId === project.id,
+          );
+          return (
+            <li key={project.id} className={styles.work}>
               <h2>
                 <Button
                   className={styles.open}
-                  onClick={() => setSelected(p)}
                   aria-haspopup="dialog"
                   pressEffect={false}
+                  onClick={() => setSelected(project)}
                 >
-                  {p.name}
-                  <ArrowUpRight size={18} aria-hidden="true" />
+                  <span className={styles.cover} aria-hidden="true">
+                    {cover ? (
+                      <MediaImage
+                        src={cover}
+                        width={1248}
+                        height={624}
+                        alt=""
+                        loading={index < 2 ? "eager" : "lazy"}
+                      />
+                    ) : (
+                      <CoastalVignette kind={project.sketch} />
+                    )}
+                  </span>
+                  <span className={styles.name}>
+                    {project.name}
+                    <ArrowUpRight size={17} aria-hidden="true" />
+                  </span>
                 </Button>
               </h2>
-              {p.subtitle && !p.stack.includes(p.subtitle) && (
-                <p className={styles.subtitle}>{p.subtitle}</p>
-              )}
-              <p className={styles.description}>{p.description}</p>
-              {!!p.stack.length && (
-                <ul className={styles.stack}>
-                  {[...new Set(p.stack)].map((s) => (
-                    <li key={s}>{s}</li>
-                  ))}
-                </ul>
-              )}
-            </div>
-            <div className={styles.folio}>
-              <div
-                className={styles.sketch}
-                data-tint={p.color}
-                aria-hidden="true"
-              >
-                <PencilFrame kind="ticket" />
-                <CoastalVignette kind={p.sketch} />
-                <PencilLine kind="trail" />
+              <div className={styles.meta}>
+                {project.status && (
+                  <SketchLabel kind="wind">{project.status}</SketchLabel>
+                )}
+                {project.category && (
+                  <span>{kind ? t(kind) : project.category}</span>
+                )}
+                {project.subtitle &&
+                  !project.stack.includes(project.subtitle) && (
+                    <span>{project.subtitle}</span>
+                  )}
+                {[...new Set(project.stack)].slice(0, 3).map((item) => (
+                  <span key={item}>{item}</span>
+                ))}
               </div>
-            </div>
-            <PencilLine kind="fold" className={styles.projectShore} />
-          </motion.li>
-        )}
+              <p className={styles.description}>
+                {projectProducts[0]?.summary || project.description}
+              </p>
+              <div className={styles.actions}>
+                <Button
+                  className={styles.more}
+                  aria-haspopup="dialog"
+                  onClick={() => setSelected(project)}
+                >
+                  {projectProducts.length ? t("products.history") : t("open")}
+                  <PencilLine kind="fold" />
+                </Button>
+                {repository && (
+                  <ExternalLink href={repository} className={styles.source}>
+                    <Github size={15} aria-hidden="true" />
+                    {t("source")}
+                  </ExternalLink>
+                )}
+              </div>
+              {projectProducts.map((product) => (
+                <ProductReleaseSummary key={product.slug} product={product} />
+              ))}
+            </li>
+          );
+        }}
       </ProgressiveList>
-      {!visible.length && <p className={styles.empty}>{t("empty")}</p>}
-      <aside className={styles.signoff}>
-        <CoastGlyph kind="leaf" />
-        <div>
-          <h2>{t("next")}</h2>
-          <p>{t("progress")}</p>
-        </div>
-      </aside>
+      {!visible.length && <p className="empty-state">{t("empty")}</p>}
       {selected && (
-        <Dialog title={selected.name} wide onClose={() => setSelected(null)}>
+        <Dialog
+          title={selected.name}
+          titleStyle="reading"
+          wide
+          onClose={() => setSelected(null)}
+        >
           <div className={styles.detail}>
-            <p className={styles.meta}>{selected.status}</p>
-            <h2>{selected.name}</h2>
-            {selected.subtitle && (
-              <p className={styles.subtitle}>{selected.subtitle}</p>
-            )}
-            <p>{selected.description}</p>
+            <div className={styles.intro}>
+              <div>
+                <div className={styles.meta}>
+                  {selected.status && (
+                    <SketchLabel kind="wind">{selected.status}</SketchLabel>
+                  )}
+                  {[
+                    ...new Set(
+                      [selected.subtitle, ...selected.stack].filter(Boolean),
+                    ),
+                  ].map((item) => (
+                    <span key={item}>{item}</span>
+                  ))}
+                </div>
+                <p>{selected.description}</p>
+              </div>
+              {detailCover && (
+                <MediaImage src={detailCover} width={212} height={106} alt="" />
+              )}
+            </div>
+            {releases
+              .filter((product) => product.projectId === selected.id)
+              .map((product) => (
+                <ProductReleaseSummary
+                  key={product.slug}
+                  product={product}
+                  detailed
+                />
+              ))}
             {selected.body && (
               <RichText
                 document={selected.body}
                 imageDimensions={imageDimensions}
               />
             )}
-            <ul className={styles.stack}>
-              {[...new Set(selected.stack)].map((s) => (
-                <li key={s}>{s}</li>
-              ))}
-            </ul>
           </div>
           <ContentEngagementActions
             target={{ type: "project", id: selected.id }}

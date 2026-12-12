@@ -27,6 +27,7 @@ export function Dialog({
   children,
   footer,
   title,
+  titleStyle = "default",
   onClose,
   wide = false,
   layout = "default",
@@ -41,6 +42,7 @@ export function Dialog({
   children: ReactNode;
   footer?: ReactNode;
   title: string;
+  titleStyle?: "default" | "reading";
   onClose: () => void;
   wide?: boolean;
   layout?: "default" | "split" | "folio" | "workspace";
@@ -96,6 +98,7 @@ export function Dialog({
       data-placement={placement}
       data-backdrop={backdrop}
       data-surface={surface}
+      data-title-style={titleStyle}
       className={`${styles.dialog} ${wide ? styles.wide : ""} ${layout === "split" ? styles.split : ""} ${layout === "folio" ? styles.folio : ""} ${layout === "workspace" ? styles.workspace : ""} ${size === "compact" ? styles.compact : ""}`}
       onCancel={(event) => {
         event.preventDefault();

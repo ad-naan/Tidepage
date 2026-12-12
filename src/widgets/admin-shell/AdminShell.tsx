@@ -19,6 +19,7 @@ import {
   Settings,
   StickyNote,
   Blocks,
+  PackageOpen,
   Quote,
   Shell,
   UsersRound,
@@ -37,6 +38,7 @@ const entries = [
   ["articles", "/admin/articles", FileText],
   ["notes", "/admin/notes", StickyNote],
   ["projects", "/admin/projects", Blocks],
+  ["releases", "/admin/releases", PackageOpen],
   ["quotes", "/admin/quotes", Quote],
   ["gallery", "/admin/gallery", Image],
   ["media", "/admin/media", Image],
@@ -101,7 +103,8 @@ export function AdminShell({
               {entries
                 .filter(
                   ([key]) =>
-                    isAdmin || (key !== "gallery" && key !== "readers"),
+                    isAdmin ||
+                    !["gallery", "readers", "releases"].includes(key),
                 )
                 .map(([key, href, Icon]) => (
                   <Link
@@ -145,9 +148,14 @@ export function AdminShell({
             className={styles.main}
             data-custom-scroll={t("workspace")}
           >
-            {!["/admin", "/admin/readers", "/admin/site"].includes(
-              pathname,
-            ) && <div className={styles.mode}>{t("localDetail")}</div>}
+            {![
+              "/admin",
+              "/admin/readers",
+              "/admin/site",
+              "/admin/releases",
+            ].includes(pathname) && (
+              <div className={styles.mode}>{t("localDetail")}</div>
+            )}
             <div className={styles.page} key={pathname}>
               {children}
             </div>

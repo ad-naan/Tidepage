@@ -1,0 +1,51 @@
+.studio,
+.controls {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.canvas {
+  width: 100%;
+  height: auto;
+  max-height: 32vh;
+  object-fit: contain;
+}
+.row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.swatch {
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #30332f;
+  background: #f3b776;
+}
+.swatch[data-palette="lagoon"] {
+  background: #91c6c0;
+}
+.swatch[data-palette="lilac"] {
+  background: #b9a7da;
+}
+.swatch[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 3px var(--paper),
+    0 0 0 4px var(--muted);
+}
+.controls > button {
+  justify-self: start;
+}
+.controls p[role="alert"] {
+  color: var(--accent);
+}
+@media (min-width: 900px) {
+  .studio {
+    grid-template-columns: minmax(0, 1.15fr) minmax(320px, 1fr);
+    align-items: center;
+    gap: var(--space-6);
+  }
+}

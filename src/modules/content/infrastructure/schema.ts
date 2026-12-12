@@ -109,6 +109,7 @@ export const projectsTable = pgTable(
     sourceOwner: uuid("source_owner"),
     name: text("name").notNull(),
     subtitle: text("subtitle").notNull(),
+    coverAssetId: text("cover_asset_id"),
     category: text("category").notNull(),
     status: text("status").notNull(),
     description: text("description").notNull(),

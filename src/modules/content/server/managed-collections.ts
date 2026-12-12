@@ -125,7 +125,7 @@ export async function openPublishedCollection(
     category: "category" in row ? row.category : "",
     sketch: "sketch" in row ? row.sketch : "boat",
     color: "color" in row ? row.color : "sand",
-    assetId: "",
+    assetId: "coverAssetId" in row ? (row.coverAssetId ?? "") : "",
   });
 }
 
@@ -198,10 +198,16 @@ export async function publishEditorialCollection(
     };
     if (kind === "projects") {
       const body = item.documents?.[locale] ?? null;
-      await requireCollectionAssets(ownerId, database, body);
+      await requireCollectionAssets(
+        ownerId,
+        database,
+        body,
+        item.assetId ? [item.assetId] : [],
+      );
       const value = {
         ...common,
         body,
+        coverAssetId: item.assetId || null,
         name: z.string().trim().min(1).max(200).parse(copy.name),
         subtitle: z
           .string()

@@ -67,6 +67,7 @@ export async function requestModel(
   });
   if (!response.ok || !response.body) {
     await response.body?.cancel();
+    if (response.status === 429) throw tooManyRequestsError(60);
     throw new Error("Model provider request failed");
   }
   return response;

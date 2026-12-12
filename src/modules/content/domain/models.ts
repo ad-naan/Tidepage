@@ -84,6 +84,7 @@ export type NoteListEntry = Omit<
   truncated: boolean;
 };
 export type Project = {
+  coverAssetId?: string;
   body?: Article["body"];
   locale: Locale;
   id: string;

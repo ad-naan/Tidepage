@@ -425,6 +425,7 @@ export function SiteSettingsView({
       {assetField && value && (
         <Dialog title={t("nav.media")} wide onClose={() => setAssetField(null)}>
           <MediaPicker
+            coverTitle={value.translations[locale]?.seoTitle}
             onSelect={(asset, alt) => {
               updateFields({
                 [assetField]: asset.id,

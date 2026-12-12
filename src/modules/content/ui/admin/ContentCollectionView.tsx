@@ -16,6 +16,7 @@ import { Field } from "@/shared/ui/field/Field";
 import { Input } from "@/shared/ui/field/Input";
 import { DatePicker } from "@/shared/ui/date-picker/DatePicker";
 import { UnsavedChangesGuard } from "@/shared/ui/navigation/UnsavedChangesGuard";
+import { Link } from "@/shared/i18n/navigation";
 import { AssetImage } from "@/modules/media/ui/admin/AssetImage";
 import { readAsset } from "@/modules/media/ui/admin/media-client";
 import type { ImageAsset } from "@/modules/media/domain/assets";
@@ -397,6 +398,11 @@ export function ContentCollectionView({
           </p>
         </div>
         <div className={styles.actions}>
+          {kind === "projects" && canPublish && !value && (
+            <Link href="/admin/releases">
+              {t("nav.releases")} <ArrowUpRight size={14} />
+            </Link>
+          )}
           {canReorder && !value && (
             <PublicListOrderButton kind={kind} disabled={busy || !!opening} />
           )}
@@ -763,6 +769,7 @@ export function ContentCollectionView({
             {kind === "notes" && (
               <NoteImagesEditor
                 key={value.id + locale}
+                coverTitle={value.translations[locale]?.text?.slice(0, 120)}
                 images={value.images[locale] ?? []}
                 onChange={(images) =>
                   update({ images: { ...value.images, [locale]: images } })
@@ -826,6 +833,26 @@ export function ContentCollectionView({
                 </Field>
               )}
               {kind === "projects" && (
+                <div className={styles.actions}>
+                  {value.assetId && (
+                    <div style={{ width: 120 }}>
+                      <AssetImage id={value.assetId} alt="" sizes="120px" />
+                    </div>
+                  )}
+                  <Button variant="quiet" onClick={() => setMedia(true)}>
+                    {t("editor.cover")}
+                  </Button>
+                  {value.assetId && (
+                    <Button
+                      variant="quiet"
+                      onClick={() => update({ assetId: "" })}
+                    >
+                      {t("image.remove")}
+                    </Button>
+                  )}
+                </div>
+              )}
+              {kind === "projects" && (
                 <Field id="collection-color" label={labels.color}>
                   <Select
                     label={labels.color}
@@ -848,7 +875,8 @@ export function ContentCollectionView({
       {media && (
         <Dialog title={t("nav.media")} wide onClose={() => setMedia(false)}>
           <MediaPicker
-            pickOnUpload={kind === "gallery"}
+            coverTitle={value?.translations[locale]?.[titleKey]}
+            pickOnUpload={kind === "gallery" || kind === "projects"}
             onSelect={(asset, alt) => {
               if (kind === "gallery") setPhotoAsset(asset);
               update({

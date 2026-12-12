@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import dynamic from "next/dynamic";
+import { Brush } from "lucide-react";
 import { Button } from "@/shared/ui/button/Button";
 import { FilterTabs } from "@/shared/ui/filter-tabs/FilterTabs";
 import { ConfirmDialog } from "@/shared/ui/dialog/ConfirmDialog";
@@ -14,13 +16,18 @@ import { imageUploader, listAssets, archiveAsset } from "./media-client";
 import { ImageCropDialog } from "./ImageCropDialog";
 import { AssetImage } from "./AssetImage";
 import styles from "./MediaPicker.module.css";
+const CoverStudio = dynamic(() =>
+  import("./CoverStudio").then((module) => module.CoverStudio),
+);
 export function MediaPicker({
+  coverTitle,
   onSelect,
   management = false,
   pickOnUpload = false,
 }: {
   onSelect?: (asset: ImageAsset, alt: string) => void;
   management?: boolean;
+  coverTitle?: string;
   pickOnUpload?: boolean;
 }) {
   const t = useTranslations("admin.media");
@@ -32,6 +39,7 @@ export function MediaPicker({
   const [error, setError] = useState("");
   const controller = useRef<AbortController | null>(null);
   const admin = useTranslations("admin");
+  const [painting, setPainting] = useState(false);
   const [view, setView] = useState("active");
   const [cropping, setCropping] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<ImageAsset | null>(null);
@@ -93,6 +101,30 @@ export function MediaPicker({
             }}
           />
         </Field>
+        <div className={styles.actions}>
+          <Button
+            variant="quiet"
+            disabled={progress !== null}
+            onClick={() => setPainting(true)}
+          >
+            <Brush size={15} />
+            {admin("coverStudio.title")}
+          </Button>
+        </div>
+        {painting && (
+          <CoverStudio
+            title={coverTitle}
+            onClose={() => setPainting(false)}
+            onApply={(asset, description) => {
+              setPainting(false);
+              if (onSelect) onSelect(asset, description);
+              else {
+                setView("active");
+                void refresh();
+              }
+            }}
+          />
+        )}
         {progress !== null && (
           <div className={styles.actions}>
             <progress value={progress} max={100} aria-label={t("progress")} />

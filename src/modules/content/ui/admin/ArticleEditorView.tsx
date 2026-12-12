@@ -893,6 +893,7 @@ export function ArticleEditorView({
       {cover && (
         <Dialog title={t("editor.cover")} onClose={() => setCover(false)} wide>
           <MediaPicker
+            coverTitle={translation.title}
             onSelect={(asset, alt) => {
               commit({
                 ...draftRef.current!,

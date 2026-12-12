@@ -14,11 +14,13 @@ import { Dialog } from "@/shared/ui/dialog/Dialog";
 import styles from "./NoteImagesEditor.module.css";
 
 export function NoteImagesEditor({
+  coverTitle,
   images,
   onChange,
   onBusyChange,
 }: {
   images: NoteImage[];
+  coverTitle?: string;
   onChange: (images: NoteImage[]) => void;
   onBusyChange: (busy: boolean) => void;
 }) {
@@ -195,6 +197,7 @@ export function NoteImagesEditor({
       {picker && (
         <Dialog title={t("library")} wide onClose={() => setPicker(false)}>
           <MediaPicker
+            coverTitle={coverTitle}
             onSelect={(asset, alt) => {
               append({ assetId: asset.id, alt, caption: "" });
               setPicker(false);
