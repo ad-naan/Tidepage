@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 import { DateTime } from "@/shared/ui/typography/DateTime";
 import { useState, type CSSProperties } from "react";
 import { motion, useReducedMotion } from "motion/react";
@@ -12,14 +12,8 @@ import {
   type ContentTag,
 } from "@/modules/content/domain/tags";
 import { ArrowUpRight, Bookmark, Images } from "lucide-react";
-import {
-  PencilLine,
-  PencilFrame,
-  SketchLabel,
-} from "@/shared/ui/drawing/CoastalMarks";
-import { HanddrawnMark } from "@/shared/ui/drawing/HanddrawnMark";
+import { PencilFrame, SketchLabel } from "@/shared/ui/drawing/CoastalMarks";
 import { ContentHeading } from "@/modules/content/ui/layout/ContentHeading";
-import { CoastalVignette } from "@/shared/ui/illustration/CoastalVignette";
 import type { Note, NoteListEntry } from "@/modules/content/domain/models";
 import { Button } from "@/shared/ui/button/Button";
 import { ProgressiveList } from "@/shared/ui/loading/ProgressiveList";
@@ -36,14 +30,6 @@ import {
 import { targetKey } from "@/modules/engagement/domain/target";
 import { useIdentity } from "@/modules/identity/ui/IdentityProvider";
 import styles from "./NotesView.module.css";
-
-const sketches = ["sun", "mountain", "boat", "tree"] as const;
-function noteSketch(id: string) {
-  let hash = 0;
-  for (const char of id)
-    hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
-  return sketches[hash % sketches.length];
-}
 
 export function NotesView({
   notes,
@@ -92,11 +78,6 @@ function NotesContent({
   const isSaved = (id: string) =>
     states[targetKey({ type: "note", id })]?.saved;
   const visible = notes.filter((note) => !onlySaved || isSaved(note.id));
-  const months = new Map(
-    [...new Set(visible.map((note) => note.publishedOn.slice(0, 7)))].map(
-      (month, index) => [month, index],
-    ),
-  );
   return (
     <div className={`inner-page ${styles.notes}`}>
       <ContentHeading
@@ -105,31 +86,33 @@ function NotesContent({
         description={t("description")}
       />
       <div className={styles.toolbar}>
-        <SketchLabel kind="leaf">{t("year")}</SketchLabel>
-        <Button
-          className={styles.filter}
-          disabled={loading || error}
-          onClick={() => {
-            if (!principal) {
-              openLogin();
-              return;
-            }
-            setOnlySaved((value) => !value);
-          }}
-          aria-pressed={onlySaved}
-        >
-          <Bookmark size={15} />
-          {onlySaved
-            ? t("all")
-            : loading || error
-              ? t("savedFilter")
-              : t("saved", {
-                  count: notes.filter((note) => isSaved(note.id)).length,
-                })}
-          {onlySaved && <HanddrawnMark className={styles.filterMark} />}
-        </Button>
+        <div className={styles.toolbarHeader}>
+          <SketchLabel kind="leaf">{t("year")}</SketchLabel>
+          <Button
+            className={styles.filter}
+            variant="quiet"
+            size="sm"
+            disabled={loading || error}
+            onClick={() => {
+              if (!principal) {
+                openLogin();
+                return;
+              }
+              setOnlySaved((value) => !value);
+            }}
+            aria-pressed={onlySaved}
+          >
+            <Bookmark size={15} aria-hidden="true" />
+            {onlySaved
+              ? t("all")
+              : loading || error
+                ? t("savedFilter")
+                : t("saved", {
+                    count: notes.filter((note) => isSaved(note.id)).length,
+                  })}
+          </Button>
+        </div>
         <TagFilter kind="notes" tags={tags} />
-        <PencilLine className={styles.shore} />
       </div>
       <EngagementStatus />
       <ProgressiveList
@@ -147,14 +130,14 @@ function NotesContent({
             .map((line) => line.trim())
             .filter(Boolean);
           const excerpt = paragraphs.slice(0, 2);
-          const hasLead = paragraphs.length > 1 && paragraphs[0].length <= 64;
+          const hasLead = excerpt.length === 2 && excerpt[0].length <= 64;
           return (
             <motion.li
               key={note.id}
               id={`note-${note.id}`}
               {...listItemMotion(index, reduced)}
               className={styles.entry}
-              data-side={(months.get(month) ?? 0) % 2 === 0 ? "left" : "right"}
+              data-starts-month={startsMonth}
             >
               {startsMonth && (
                 <h2 className={styles.month}>
@@ -164,35 +147,66 @@ function NotesContent({
                   })}
                 </h2>
               )}
-              <div className={styles.row} data-photo={!!note.cover}>
-                <div className={styles.story}>
-                  <div className={styles.date}>
+              <article className={styles.row}>
+                <div className={styles.meta}>
+                  <span id={`note-date-${note.id}`}>
                     <DateTime value={note.publishedOn} />
-                    {note.mood && <span>{note.mood}</span>}
+                  </span>
+                  {note.mood && (
+                    <span className={styles.mood}>{note.mood}</span>
+                  )}
+                </div>
+                <div className={styles.story}>
+                  <div className={styles.content} data-photo={!!note.cover}>
+                    {!!excerpt.length && (
+                      <div className={styles.preview} data-has-lead={hasLead}>
+                        {excerpt.map((paragraph, paragraphIndex) => (
+                          <p key={paragraphIndex} className={styles.paragraph}>
+                            {paragraph}
+                            {paragraphIndex === excerpt.length - 1 &&
+                            (note.truncated ||
+                              paragraphs.length > excerpt.length)
+                              ? "…"
+                              : ""}
+                          </p>
+                        ))}
+                      </div>
+                    )}
+                    {note.cover && (
+                      <figure
+                        className={styles.cover}
+                        style={
+                          note.cover.dimensions
+                            ? ({
+                                "--photo-ratio":
+                                  note.cover.dimensions.width /
+                                  note.cover.dimensions.height,
+                              } as CSSProperties)
+                            : undefined
+                        }
+                      >
+                        <PencilFrame kind="note" />
+                        <ImageFrame
+                          src={note.cover.assetId}
+                          alt={note.cover.alt}
+                          loading="lazy"
+                          className={styles.photo}
+                          fit="contain"
+                          sizes="(max-width: 342px) 82vw, 272px"
+                        />
+                        {note.imageCount > 1 && (
+                          <span
+                            className={styles.imageCount}
+                            aria-hidden="true"
+                          >
+                            <Images size={13} />
+                            {note.imageCount}
+                          </span>
+                        )}
+                      </figure>
+                    )}
                   </div>
-                  <Button
-                    className={styles.open}
-                    onClick={() => setSelected(note)}
-                    aria-haspopup="dialog"
-                    aria-label={t("reader.open", {
-                      date: note.date,
-                      text: note.text.slice(0, 45),
-                    })}
-                    pressEffect={false}
-                  >
-                    <span className={styles.preview} data-has-lead={hasLead}>
-                      {excerpt.map((paragraph, paragraphIndex) => (
-                        <span key={paragraphIndex} className={styles.paragraph}>
-                          {paragraph}
-                          {paragraphIndex === excerpt.length - 1 &&
-                          (note.truncated || paragraphs.length > excerpt.length)
-                            ? "…"
-                            : ""}
-                        </span>
-                      ))}
-                    </span>
-                  </Button>
-                  <div className={styles.entryFooter}>
+                  <footer className={styles.entryFooter}>
                     {note.tag && (
                       <Link
                         href={taggedUrl("notes", note.tag)}
@@ -201,65 +215,33 @@ function NotesContent({
                         #{tagLabel(note.tag)}
                       </Link>
                     )}
-                    <Button
-                      className={styles.readMore}
-                      onClick={() => setSelected(note)}
-                      aria-haspopup="dialog"
-                    >
-                      {t("readMore")}
-                      <ArrowUpRight size={13} aria-hidden="true" />
-                    </Button>
-                    <InteractionButton
-                      target={{ type: "note", id: note.id }}
-                      kind="save"
-                      iconOnly
-                    />
-                  </div>
-                </div>
-                <figure
-                  className={styles.cover}
-                  data-illustrated={!note.cover}
-                  style={
-                    note.cover?.dimensions
-                      ? ({
-                          "--photo-ratio":
-                            note.cover.dimensions.width /
-                            note.cover.dimensions.height,
-                        } as CSSProperties)
-                      : undefined
-                  }
-                >
-                  <PencilFrame kind="note" />
-                  {note.cover ? (
-                    <>
-                      <ImageFrame
-                        src={note.cover.assetId}
-                        alt={note.cover.alt}
-                        loading="lazy"
-                        className={styles.photo}
-                        fit="contain"
-                        sizes="(max-width: 400px) 88vw, 360px"
+                    <div className={styles.actions}>
+                      <Button
+                        className={styles.readMore}
+                        pressEffect={false}
+                        onClick={() => setSelected(note)}
+                        aria-haspopup="dialog"
+                        aria-labelledby={`note-read-${note.id} note-date-${note.id}`}
+                      >
+                        <span id={`note-read-${note.id}`}>{t("readMore")}</span>
+                        <ArrowUpRight size={14} aria-hidden="true" />
+                      </Button>
+                      <InteractionButton
+                        target={{ type: "note", id: note.id }}
+                        kind="save"
+                        iconOnly
                       />
-                      {note.imageCount > 1 && (
-                        <span className={styles.imageCount} aria-hidden="true">
-                          <Images size={13} />
-                          {note.imageCount}
-                        </span>
-                      )}
-                    </>
-                  ) : (
-                    <CoastalVignette kind={noteSketch(note.id)} />
-                  )}
-                </figure>
-              </div>
-              <PencilLine kind="trail" className={styles.entryShore} />
+                    </div>
+                  </footer>
+                </div>
+              </article>
             </motion.li>
           );
         }}
       </ProgressiveList>
       {!visible.length && (!onlySaved || (!loading && !error)) && (
         <div className={styles.empty}>
-          <Bookmark size={28} />
+          <Bookmark size={24} aria-hidden="true" />
           <p>{t(onlySaved ? "empty" : "noNotes")}</p>
           {onlySaved && (
             <Button variant="quiet" onClick={() => setOnlySaved(false)}>
@@ -268,9 +250,11 @@ function NotesContent({
           )}
         </div>
       )}
-      <p className={styles.end}>
-        <SketchLabel kind="tide">{t("end")}</SketchLabel>
-      </p>
+      {!!visible.length && (
+        <p className={styles.end}>
+          <SketchLabel kind="tide">{t("end")}</SketchLabel>
+        </p>
+      )}
       {selected && (
         <NoteReader
           key={selected.id}

@@ -21,13 +21,20 @@ export function SeasonalMark({
       aria-hidden="true"
     >
       {kind === "snow" ? (
-        <path
-          d="M16 5v30M3 12l26 16M3 28l26-16M12 8l4 4 4-4m-8 24 4-4 4 4M5 17l5-1-1-5m14 18-1-5 5-1M4 23l6 1-1 5m14-18-1 5 5 1"
+        <g
           stroke="currentColor"
-          strokeWidth="1.1"
+          strokeWidth="1.85"
           strokeLinecap="round"
           strokeLinejoin="round"
-        />
+        >
+          {[0, 60, 120].map((angle) => (
+            <path
+              key={angle}
+              transform={`rotate(${angle} 16 20)`}
+              d="M16 3v34m-5-31 5 5 5-5m-10 28 5-5 5 5"
+            />
+          ))}
+        </g>
       ) : kind === "maple" ? (
         <>
           <path

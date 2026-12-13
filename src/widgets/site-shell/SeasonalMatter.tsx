@@ -29,14 +29,15 @@ const leaves = [
   { x: 95, phase: 0.95, duration: 34, size: 24, turn: -26 },
 ];
 
-const seasonalKinds: Record<Season, readonly SeasonalMarkKind[]> = {
+type LeafSeason = Exclude<Season, "winter">;
+
+const seasonalKinds: Record<LeafSeason, readonly SeasonalMarkKind[]> = {
   spring: ["petal", "willow", "birch", "petal", "birch", "willow"],
   summer: ["willow", "oak", "birch", "willow", "birch"],
   autumn: ["maple", "ginkgo", "oak", "maple", "birch", "ginkgo", "willow"],
-  winter: ["snow"],
 };
 
-function kind(season: Season, index: number): SeasonalMarkKind {
+function kind(season: LeafSeason, index: number): SeasonalMarkKind {
   const kinds = seasonalKinds[season];
   return kinds[index % kinds.length];
 }
@@ -48,6 +49,103 @@ export function SeasonalMatter({
   season: Season;
   running: boolean;
 }) {
+  return (
+    <div className={styles.matter} data-season={season} data-running={running}>
+      {season === "winter" ? (
+        <Snowfall />
+      ) : (
+        <FallingLeaves season={season} running={running} />
+      )}
+    </div>
+  );
+}
+
+const crystals = [
+  { x: 14, phase: 0.28, size: 28, duration: 22, angle: -12 },
+  { x: 74, phase: 0.46, size: 23, duration: 29, angle: 23 },
+  { x: 49, phase: 0.69, size: 20, duration: 33, angle: -5 },
+  { x: 87, phase: 0.19, size: 27, duration: 24, angle: -28 },
+  { x: 28, phase: 0.83, size: 24, duration: 27, angle: 12 },
+  { x: 55, phase: 0.12, size: 17, duration: 37, angle: 18 },
+  { x: 8, phase: 0.58, size: 18, duration: 38, angle: 9 },
+  { x: 93, phase: 0.92, size: 21, duration: 30, angle: -19 },
+  { x: 35, phase: 0.07, size: 19, duration: 31, angle: -4 },
+  { x: 64, phase: 0.78, size: 26, duration: 25, angle: 20 },
+];
+
+const snowGrains = [
+  [7, 0.49],
+  [38, 0.19],
+  [63, 0.49],
+  [84, 0.76],
+  [23, 0.69],
+  [47, 0.86],
+  [94, 0.36],
+  [15, 0.91],
+  [55, 0.53],
+  [69, 0.16],
+  [78, 0.95],
+  [32, 0.39],
+  [8, 0.16],
+  [90, 0.59],
+];
+
+function Snowfall() {
+  return (
+    <>
+      {snowGrains.map(([x, phase], index) => {
+        const duration = 31 + (index % 5) * 3;
+        return (
+          <span
+            key={x}
+            className={styles.snowGrain}
+            data-seasonal-item=""
+            style={
+              {
+                "--snow-x": `${x}%`,
+                "--snow-rest": `${phase * 100}%`,
+                "--snow-size": `${3 + (index % 3)}px`,
+                "--snow-duration": `${duration}s`,
+                "--snow-delay": `${-phase * duration}s`,
+              } as CSSProperties
+            }
+          />
+        );
+      })}
+      {crystals.map(({ x, phase, size, duration, angle }, index) => (
+        <span
+          key={x}
+          className={styles.snowCrystal}
+          data-seasonal-item=""
+          style={
+            {
+              "--snow-x": `${x}%`,
+              "--snow-rest": `${phase * 100}%`,
+              "--snow-size": `${size}px`,
+              "--snow-duration": `${duration}s`,
+              "--snow-delay": `${-phase * duration}s`,
+              "--snow-angle": `${angle}deg`,
+              "--snow-sway-time": `${6 + (index % 4) * 1.1}s`,
+            } as CSSProperties
+          }
+        >
+          <span className={styles.snowSway}>
+            <SeasonalMark kind="snow" className={styles.snowForm} />
+          </span>
+        </span>
+      ))}
+    </>
+  );
+}
+
+function FallingLeaves({
+  season,
+  running,
+}: {
+  season: LeafSeason;
+  running: boolean;
+}) {
+  const speed = season === "autumn" ? 0.85 : 1;
   const items = useRef<(HTMLSpanElement | null)[]>([]);
   const responses = useRef(
     leaves.map(() => ({ x: 0, y: 0, angle: 0, tx: 0, ty: 0, ta: 0 })),
@@ -132,7 +230,7 @@ export function SeasonalMatter({
   }, [running, season]);
 
   return (
-    <div className={styles.matter} data-season={season}>
+    <>
       {leaves.map((leaf, index) => (
         <span
           key={index}
@@ -146,10 +244,10 @@ export function SeasonalMatter({
           style={
             {
               "--leaf-x": `${leaf.x}%`,
-              "--leaf-rest": `${leaf.phase * 100}vh`,
-              "--leaf-duration": `${leaf.duration}s`,
-              "--leaf-delay": `${-leaf.phase * leaf.duration}s`,
-              "--leaf-size": `${season === "winter" ? leaf.size * 0.62 : leaf.size}px`,
+              "--leaf-rest": `${leaf.phase * 100}%`,
+              "--leaf-duration": `${leaf.duration * speed}s`,
+              "--leaf-delay": `${-leaf.phase * leaf.duration * speed}s`,
+              "--leaf-size": `${leaf.size}px`,
               "--leaf-angle": `${leaf.turn}deg`,
               "--leaf-flutter": `${5.1 + (index % 4) * 1.3}s`,
             } as CSSProperties
@@ -165,6 +263,6 @@ export function SeasonalMatter({
           </span>
         </span>
       ))}
-    </div>
+    </>
   );
 }

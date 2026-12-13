@@ -4,6 +4,7 @@
   --phase-mist: #94adb8;
   --phase-tide: #a4c3c3;
   --light-origin: 9% 2%;
+  --snow-opacity: 0.9;
   --morning-light: color-mix(in srgb, var(--phase-light) 26%, transparent);
   --sea-mist: color-mix(in srgb, var(--phase-mist) 22%, transparent);
   --tidal-light: color-mix(in srgb, var(--phase-tide) 20%, transparent);
@@ -15,6 +16,7 @@
   contain: strict;
 }
 :global([data-theme="dark"]) .atmosphere {
+  --snow-opacity: 0.95;
   --phase-light: #b6badc;
   --phase-mist: #789cbb;
   --phase-tide: #739da6;
@@ -62,6 +64,7 @@
 }
 .atmosphere[data-reading="true"] {
   --matter-opacity: 0.28;
+  --snow-opacity: 0.31;
 }
 .atmosphere[data-reading="true"] .scene {
   opacity: 0.38;

@@ -5,6 +5,10 @@
   --maple: #b2755b;
   --ginkgo: #c3a15b;
   --oak: #9c7d59;
+  --petal: #ca8a95;
+  --leaf-gust: 24px;
+  --leaf-glide: 0px;
+  --leaf-tilt: 18deg;
   position: absolute;
   inset: 0;
   opacity: var(--matter-opacity, 0.82);
@@ -18,11 +22,14 @@
   --leaf-one: #729779;
   --leaf-two: #93a66e;
   --leaf-three: #759c94;
+  --leaf-gust: 14px;
+  --leaf-glide: clamp(14px, 4vw, 40px);
+  --leaf-tilt: 12deg;
 }
-.matter[data-season="winter"] {
-  --leaf-one: #a4b7c2;
-  --leaf-two: #94aab7;
-  --leaf-three: #b5c1c9;
+.matter[data-season="autumn"] {
+  --leaf-gust: 38px;
+  --leaf-glide: 12px;
+  --leaf-tilt: 30deg;
 }
 :global([data-theme="dark"]) .matter {
   --leaf-one: #c5a064;
@@ -31,6 +38,7 @@
   --maple: #cd8b6c;
   --ginkgo: #d4b673;
   --oak: #ba9974;
+  --petal: #e3a4af;
 }
 :global([data-theme="dark"]) .matter[data-season="spring"] {
   --leaf-one: #a3bb87;
@@ -41,11 +49,6 @@
   --leaf-one: #8cae92;
   --leaf-two: #a1b983;
   --leaf-three: #8db6aa;
-}
-:global([data-theme="dark"]) .matter[data-season="winter"] {
-  --leaf-one: #c0d6e5;
-  --leaf-two: #a9c6da;
-  --leaf-three: #d7e1e9;
 }
 .fall {
   position: absolute;
@@ -62,7 +65,7 @@
   color: var(--leaf-three);
 }
 .fall[data-kind="petal"] {
-  color: #d2a1a3;
+  color: var(--petal);
 }
 .matter[data-season="autumn"] .fall[data-kind="maple"] {
   color: var(--maple);
@@ -95,8 +98,8 @@
     animation: leaf-turn var(--leaf-flutter) ease-in-out var(--leaf-delay)
       infinite alternate paused;
   }
-  :global([data-running="true"]) .fall,
-  :global([data-running="true"]) .flutter {
+  .matter[data-running="true"]
+    :is(.fall, .flutter, .snowCrystal, .snowGrain, .snowSway) {
     animation-play-state: running;
     will-change: transform;
   }
@@ -110,29 +113,116 @@
     opacity: 0.94;
   }
   35% {
-    transform: translate3d(20px, 35vh, 0);
+    transform: translate3d(
+      calc(var(--leaf-gust) + var(--leaf-glide) * 0.35),
+      35vh,
+      0
+    );
   }
   65% {
-    transform: translate3d(-14px, 68vh, 0);
+    transform: translate3d(
+      calc(var(--leaf-glide) * 0.68 - var(--leaf-gust) * 0.65),
+      68vh,
+      0
+    );
   }
   92% {
     opacity: 0.85;
   }
   100% {
-    transform: translate3d(8px, calc(100vh + 50px), 0);
+    transform: translate3d(var(--leaf-glide), calc(100vh + 50px), 0);
     opacity: 0;
   }
 }
 @keyframes leaf-turn {
   from {
-    transform: rotate(-16deg) scaleX(0.72);
+    transform: rotate(calc(var(--leaf-tilt) * -0.85)) scaleX(0.72);
   }
   to {
-    transform: rotate(20deg) scaleX(1);
+    transform: rotate(var(--leaf-tilt)) scaleX(1);
+  }
+}
+.matter[data-season="winter"] {
+  --snow-ink: #516f8a;
+  --snow-highlight: #fff;
+  opacity: var(--snow-opacity);
+  mask-image: radial-gradient(
+    ellipse 50% 60% at 50% 46%,
+    rgb(0 0 0 / 58%) 5%,
+    #000 96%
+  );
+}
+:global([data-theme="dark"]) .matter[data-season="winter"] {
+  --snow-ink: #d5ebff;
+  --snow-highlight: #6dadd66b;
+}
+.snowGrain,
+.snowCrystal {
+  position: absolute;
+  inset-inline-start: var(--snow-x);
+  top: var(--snow-rest);
+  width: var(--snow-size);
+  color: var(--snow-ink);
+}
+.snowGrain {
+  --snow-drift: 22px;
+  --snow-alpha: 0.52;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: var(--snow-alpha);
+}
+.snowCrystal {
+  --snow-drift: clamp(20px, 5vw, 54px);
+  --snow-alpha: 1;
+  aspect-ratio: 4 / 5;
+}
+.snowSway {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.snowForm {
+  transform: rotate(var(--snow-angle));
+  filter: drop-shadow(0 0 1px var(--snow-highlight));
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.snowGrain, .snowCrystal) {
+    top: 0;
+    animation: snow-drift var(--snow-duration) linear var(--snow-delay) infinite
+      paused;
+  }
+  .snowSway {
+    animation: snow-sway var(--snow-sway-time) ease-in-out var(--snow-delay)
+      infinite alternate paused;
+  }
+}
+@keyframes snow-drift {
+  0% {
+    transform: translate3d(calc(var(--snow-drift) * -0.45), -44px, 0);
+    opacity: 0;
+  }
+  9%,
+  89% {
+    opacity: var(--snow-alpha);
+  }
+  100% {
+    transform: translate3d(var(--snow-drift), calc(100dvh + 44px), 0);
+    opacity: 0;
+  }
+}
+@keyframes snow-sway {
+  from {
+    transform: translateX(-8px) rotate(-17deg);
+  }
+  to {
+    transform: translateX(8px) rotate(17deg);
   }
 }
 @media (max-width: 700px) {
-  .fall:nth-child(n + 9) {
+  .fall:nth-child(n + 9),
+  .snowGrain:nth-child(n + 7 of .snowGrain),
+  .snowCrystal:nth-child(n + 7 of .snowCrystal) {
     display: none;
   }
   .matter {
