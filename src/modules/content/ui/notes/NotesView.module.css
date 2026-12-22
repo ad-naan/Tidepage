@@ -2,10 +2,6 @@
   margin: 10px auto var(--space-10);
   min-height: 0;
 }
-.notes > * {
-  max-width: 880px;
-  margin-inline: auto;
-}
 .toolbar {
   display: grid;
   gap: var(--space-3);
